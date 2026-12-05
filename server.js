@@ -9,7 +9,7 @@ const io = new Server(server, { cors: { origin: '*' }, maxHttpBufferSize: 1e6 })
 const rooms = new Map();
 const MAX_PLAYERS = 3;
 
-app.use(express.static(__dirname));
+app.use(express.static(__dirname + '/public'));
 app.get('/health', (_req, res) => res.json({ ok: true, rooms: rooms.size }));
 
 function code(){
