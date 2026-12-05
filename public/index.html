@@ -1,1 +1,2419 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>World Conquest - Realism Edition</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.8.5/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3"></script>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Tahoma,sans-serif}
+body{background:#0a0e1a;color:#e0e0e0;overflow:hidden;transition:background 0.5s}
+body.bg-blue{background:#eaf6ff;color:#172536}
+body.bg-black{background:#050505;color:#e0e0e0}
+body.bg-blue #top-bar{background:#fff;border-bottom:2px solid #c5d8e8;color:#172536;box-shadow:0 3px 10px rgba(0,0,0,.16)}
+body.bg-blue .stat-box{background:#edf5fb;border-color:#c5d8e8;color:#172536}
+body.bg-blue .stat-box span{color:#176b9b}
+body.bg-blue #hamburger-menu{background:#fff;border-color:#8abbd8;color:#172536}
+body.bg-blue #mapArea{background:#8fd3f4!important}
+body.bg-black #top-bar{background:#000;border-bottom:2px solid #222;color:#eee;box-shadow:0 3px 12px rgba(0,0,0,.65)}
+body.bg-black .stat-box{background:#111;border-color:#292929;color:#eee}
+body.bg-black .stat-box span{color:#65bfff}
+body.bg-black #hamburger-menu{background:#101010;border-color:#333;color:#eee}
+#game{display:flex;flex-direction:column;width:100vw;height:100vh}
 
+/* نوار بالا */
+#top-bar{height:60px;background:rgba(20,27,45,0.95);border-bottom:2px solid #2a3550;display:flex;justify-content:space-between;align-items:center;padding:0 15px;z-index:20;position:relative;box-shadow: 0 4px 10px rgba(0,0,0,0.5);}
+#stats-bar{display:flex;gap:10px;flex-wrap:wrap}
+.stat-box{background:#1c2540;padding:4px 8px;border-radius:6px;border:1px solid #2a3550;display:flex;align-items:center;gap:5px;font-size:12px;font-weight:bold}
+.stat-box span{color:#4fc3f7}
+
+/* نوار دیپلماسی و منو */
+#right-controls{display:flex;align-items:center;gap:10px;max-width:60%}
+#diplo-bar{display:flex;gap:5px;overflow-x:auto;padding:5px;max-width:400px}
+.diplo-chip{padding:3px 8px;border-radius:4px;font-size:11px;white-space:nowrap;border:1px solid #333;cursor:pointer}
+.diplo-neutral{background:#2a3550;color:#ccc}
+.diplo-war{background:#8a2a2a;color:#fff}
+.diplo-ally{background:#2a6a3a;color:#fff}
+.diplo-peace{background:#2a5a8a;color:#fff}
+.diplo-player{background:#b08830;color:#fff}
+
+/* منوی همبرگری */
+#hamburger-btn{background:#2a6cb0;color:#fff;border:none;border-radius:5px;padding:6px 12px;font-size:18px;cursor:pointer;position:relative;z-index:100; transition:0.2s;}
+#hamburger-btn:hover{background:#3d8ad0;}
+#hamburger-menu{position:absolute;top:60px;right:15px;background:#1c2540;border:1px solid #4fc3f7;border-radius:8px;padding:10px;display:none;flex-direction:column;gap:8px;z-index:99;box-shadow:0 4px 15px rgba(0,0,0,0.5);width:200px}
+#hamburger-menu button{width:100%;padding:8px;font-size:12px}
+
+/* بخش اصلی */
+#main-area{display:flex;flex:1;overflow:hidden;position:relative;align-items:stretch;min-height:0;min-width:0}
+#mapArea{flex:1 1 0;min-width:0;min-height:0;position:relative;overflow:hidden;cursor:grab;transition: background 0.5s;width:auto;height:100%;}
+#mapArea:active{cursor:grabbing}
+#map-svg{width:100%;height:100%;display:block}
+#fx-canvas{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:5}
+
+/* پنل کناری */
+.country-extra-stats{border-top:1px solid #2a3550;border-bottom:1px solid #2a3550;padding:4px 0;margin:4px 0;color:#b9d8e8;font-size:9px;line-height:1.8}.country-extra-stats .stat{font-size:9px}
+#sidebar{position:relative;right:auto;top:0;align-self:stretch;flex:0 0 175px;width:175px;height:100%;min-height:0;background:rgba(20,27,45,0.95);border-right:1px solid #2a3550;padding:5px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;z-index:20;display:flex;flex-direction:column;gap:5px;box-shadow: -4px 0 10px rgba(0,0,0,0.5);}
+.panel{background:#1c2540;border-radius:5px;padding:4px;border:1px solid #2a3550}
+.panel h2{font-size:10px;color:#4fc3f7;margin-bottom:4px;border-bottom:1px solid #2a3550;padding-bottom:3px}
+.stat{display:flex;justify-content:space-between;margin:3px 0;font-size:9px}
+.stat span:last-child{color:#4fc3f7;font-weight:bold}
+button{width:100%;padding:5px;margin:2px 0;background:#2a6cb0;color:#fff;border:none;border-radius:4px;cursor:pointer;font-size:10px;transition:.2s}
+button:hover{background:#3d8ad0}
+button:disabled{background:#2a3550;color:#666;cursor:not-allowed}
+button.danger{background:#b03030}
+button.gold{background:#b08830}
+button.green{background:#2a8a4a}
+button.purple{background:#6a2a9a}
+button.nuke{background:#c44;font-weight:bold}
+button.small{padding:3px;font-size:9px}
+.btn-row{display:flex;gap:3px}
+
+/* نقشه و کشورها */
+.country{stroke:#1a2a3a;stroke-width:0.5;transition:fill 0.3s, stroke 0.3s;cursor:pointer;vector-effect: non-scaling-stroke;}
+.country:hover{stroke:#ffd700;stroke-width:2; filter: brightness(1.5);}
+
+/* پیام‌های شناور */
+#toast-container{position:absolute;top:12px;right:12px;left:auto;bottom:auto;transform:none;width:min(245px,32%);max-height:42%;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;gap:4px;z-index:100;pointer-events:none}
+.toast{background:rgba(5,13,27,.88);color:#eaf6ff;padding:5px 8px;border-radius:7px;font-size:9px;line-height:1.45;border:1px solid rgba(79,195,247,.55);animation:fadeInOut 3s forwards;box-shadow:0 2px 8px rgba(0,0,0,.3);text-align:right}
+body.attack-mode #sidebar{display:none!important}
+body.attack-mode #top-bar{opacity:.42;filter:saturate(.55)}
+body.attack-mode #mapArea{cursor:crosshair}
+body.attack-mode #toast-container{width:205px;max-height:34%}
+@keyframes fadeInOut{0%{opacity:0;transform:translateY(20px)}10%{opacity:1;transform:translateY(0)}90%{opacity:1}100%{opacity:0}}
+
+/* نشانگر انتخاب مکان */
+#placement-hint{position:absolute;top:80px;left:50%;transform:translateX(-50%);background:rgba(255,215,0,0.95);color:#000;padding:10px 20px;border-radius:8px;font-weight:bold;z-index:100;display:none;pointer-events:none;box-shadow:0 0 20px rgba(255,215,0,0.6);font-size:14px;}
+
+/* مودال‌ها */
+#setup-modal{display:flex;position:fixed;top:0;left:0;width:100%;height:100%;background:radial-gradient(ellipse at 50% 35%,rgba(22,76,112,.94),rgba(3,10,25,.98) 68%),linear-gradient(135deg,#071525,#101d36);z-index:1000;flex-direction:column;justify-content:center;align-items:center;text-align:center;backdrop-filter:blur(8px);overflow:hidden}
+#setup-modal:before{content:'🌐';position:absolute;font-size:min(62vw,560px);opacity:.055;filter:drop-shadow(0 0 35px #4fc3f7);pointer-events:none}
+#setup-modal h1{position:relative;font-size:clamp(34px,5vw,62px);letter-spacing:3px;color:#eaf8ff;margin-bottom:12px;text-shadow:0 0 12px #27b8ff,0 0 34px rgba(39,184,255,.55)}
+#setup-modal:after{content:'BUILD YOUR EMPIRE  •  CONQUER THE WORLD';position:relative;display:block;color:#9bc9df;letter-spacing:3px;font-size:11px;margin:0 0 30px}
+#setup-modal select{position:relative;padding:14px 16px;font-size:15px;border-radius:12px;margin:8px 0;background:rgba(12,28,49,.92);color:#fff;border:1px solid rgba(89,195,244,.65);width:min(300px,82vw);box-shadow:0 8px 25px rgba(0,0,0,.25)}
+#setup-modal button{position:relative;width:min(300px,82vw);font-size:17px;font-weight:800;letter-spacing:1px;padding:15px;background:linear-gradient(110deg,#0879bd,#19b8d5);margin-top:18px;border:1px solid rgba(190,240,255,.55);border-radius:12px;box-shadow:0 8px 28px rgba(0,155,220,.3);transition:transform .2s,filter .2s}
+#setup-modal button:hover{transform:translateY(-3px);filter:brightness(1.16)}
+#setup-modal h1{color:#4fc3f7;margin-bottom:20px;text-shadow: 0 0 10px rgba(79,195,247,0.5);}
+#setup-modal select{padding:10px;font-size:16px;border-radius:5px;margin-bottom:15px;background:#1c2540;color:#fff;border:1px solid #4fc3f7;width:200px}
+#setup-modal button{width:200px;font-size:16px;padding:12px;background:#2a6cb0;margin-top:10px;}
+
+/* منوی جدید: پنل فرماندهی در سمت چپ و لابی آنلاین در سمت راست */
+#setup-modal{display:grid;grid-template-columns:minmax(290px,430px) minmax(300px,470px);gap:clamp(18px,4vw,58px);justify-content:center;align-content:center;align-items:center;padding:clamp(16px,4vw,54px);direction:ltr;text-align:left;background:radial-gradient(ellipse at 68% 48%,rgba(16,91,145,.52),transparent 43%),radial-gradient(ellipse at 50% 50%,#102b49 0%,#071426 58%,#020711 100%);}
+#setup-modal:before{content:'🌍';font-size:min(78vw,850px);opacity:.07;left:34%;top:50%;transform:translate(-50%,-50%);}
+#setup-modal:after{display:none}
+#menu-left-panel{position:relative;z-index:2;width:100%;padding:clamp(18px,3vw,30px);border:1px solid rgba(75,180,255,.38);border-radius:22px;background:linear-gradient(155deg,rgba(8,24,46,.94),rgba(4,12,27,.88));box-shadow:0 20px 70px #0009,inset 0 1px 0 #ffffff16;direction:rtl;text-align:center;backdrop-filter:blur(12px)}
+#menu-left-panel h1{font-size:clamp(29px,4vw,48px);letter-spacing:1px;color:#f3f9ff;margin:0 0 5px;text-shadow:0 0 16px #149cff,0 3px 4px #000}
+#menu-left-panel .menu-kicker{font-size:10px;letter-spacing:2px;color:#7fcaff;margin-bottom:26px;direction:ltr}
+#menu-left-panel .menu-section-title{font-size:13px;color:#d9edff;text-align:right;margin:0 0 8px}
+#setup-modal #menu-left-panel select{display:block;width:100%;max-width:none;margin:9px 0;padding:13px 14px;border-radius:10px;background:#0d2038;color:#f4f9ff;border:1px solid #3479aa;font-size:14px}
+#setup-modal #menu-left-panel button#single-player-start{display:block;width:100%;max-width:none;margin:18px 0 0;padding:15px;border:1px solid #83f0a2;border-radius:12px;background:linear-gradient(110deg,#087a38,#17bb58);color:white;font-size:16px;box-shadow:0 8px 26px #00a94b44}
+#menu-left-panel .menu-footer{margin-top:22px;padding-top:13px;border-top:1px solid #ffffff18;color:#7698b6;font-size:10px}
+#online-lobby{position:relative!important;z-index:2;width:100%!important;max-width:470px;margin:0!important;padding:clamp(18px,3vw,26px)!important;border:1px solid #168bdb!important;border-radius:20px!important;background:linear-gradient(155deg,rgba(5,25,51,.97),rgba(3,12,29,.96))!important;box-shadow:0 20px 70px #0009,0 0 28px #078be533!important;direction:rtl;text-align:right}
+#online-lobby>div:first-child{font-size:21px!important;color:#e8f7ff!important;padding-bottom:13px;border-bottom:1px solid #ffffff20}
+#online-lobby>div:nth-child(2){font-size:12px!important;color:#a9c7e1!important;margin-top:12px}
+#online-lobby button{width:auto;min-width:0;border-radius:9px;background:linear-gradient(110deg,#075da8,#087fce);border:1px solid #48baff;color:#fff}
+#online-lobby input{flex:1}
+#online-room-status{padding:9px 10px;background:#071a30;border-radius:8px}
+#online-player-list{padding:8px 10px;margin-top:6px;background:#071a30;border-radius:8px}
+@media(max-width:760px){#setup-modal{grid-template-columns:minmax(0,1fr);gap:12px;align-content:start;overflow-y:auto;padding:14px;justify-items:center}#menu-left-panel{max-width:480px;padding:15px}#menu-left-panel h1{font-size:30px}#menu-left-panel .menu-kicker{margin-bottom:13px}#menu-left-panel .menu-footer{display:none}#online-lobby{max-width:480px!important;padding:14px!important}#online-lobby>div:first-child{font-size:17px!important}}
+#victory-modal{display:none;position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:999;flex-direction:column;justify-content:center;align-items:center;text-align:center}
+#victory-modal h1{color:#ffd700;font-size:50px;margin-bottom:20px;text-shadow:0 0 20px #ffd700}
+#victory-modal button{width:200px;font-size:16px;padding:12px}
+.game-modal{display:none;position:fixed;inset:0;background:rgba(0,0,0,.68);z-index:1500;align-items:center;justify-content:center;padding:15px}.game-modal-card{position:relative;width:min(390px,94vw);background:linear-gradient(145deg,#172744,#0a1427);border:1px solid #4fc3f7;border-radius:14px;padding:18px;box-shadow:0 15px 50px #000b;text-align:right}.game-modal-card h2{color:#7edcff;font-size:17px;margin-bottom:12px}.game-modal-card p,.game-modal-card div{font-size:12px;line-height:1.8}.modal-close{position:absolute;left:10px;top:10px;width:30px;background:#693c48}.modal-actions,.fleet-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:12px}.fleet-grid{grid-template-columns:1fr 1fr}.fleet-grid button{min-height:54px}.game-modal-card button{font-size:11px}
+
+#building-mini-panel{position:absolute;display:none;z-index:80;width:178px;padding:8px;background:rgba(9,19,36,.97);border:1px solid #58c9f3;border-radius:9px;box-shadow:0 8px 26px #000b;color:#edf8ff;font-size:10px;direction:rtl;transform:translate(-50%,-100%);pointer-events:auto}
+#building-mini-panel h3{font-size:11px;color:#7edcff;margin:0 0 5px;padding:0 0 5px;border-bottom:1px solid #34445c}
+#building-mini-panel .mini-meta{font-size:9px;color:#c5d5e5;margin-bottom:5px}
+#building-mini-panel .mini-actions{display:flex;gap:4px}
+#building-mini-panel button{font-size:9px;padding:4px;margin:0}
+.build-price-row{align-items:stretch;gap:6px;margin:4px 0}.build-choice{display:flex;flex-direction:column;align-items:center;flex:1;min-width:0}.build-choice button{width:100%;margin:0}.build-choice small{display:block;color:#ffd166;font-size:9px;font-weight:700;padding-top:3px;letter-spacing:.2px}
+
+/* چیدمان واکنش‌گرا برای موبایل، تبلت و دسکتاپ */
+html,body{width:100%;height:100%;min-height:0}
+@media (max-width: 900px){
+  /* نقشه روی موبایل ۵۰٪ عریض‌تر می‌شود؛ از مرکز گسترش می‌یابد و لایه افکت هم‌راستا می‌ماند */
+  #map-svg,#fx-canvas{position:absolute;top:0;left:-25%;width:150%;height:100%}
+}
+#game{width:100%;height:100vh;height:100dvh;min-height:0}
+#mapArea,#map-svg{touch-action:none;overscroll-behavior:contain}
+#map-svg{user-select:none;-webkit-user-select:none}
+@media (max-width: 900px){
+  #top-bar{height:auto;min-height:58px;padding:6px 8px;gap:6px;align-items:center}
+  #stats-bar{gap:4px;flex:1;min-width:0;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:thin}
+  .stat-box{flex:0 0 auto;padding:4px 6px;font-size:10px;white-space:nowrap}
+  #right-controls{max-width:none;flex:0 0 auto;gap:4px}
+  #diplo-bar{display:none}
+  #hamburger-btn{padding:7px 10px;font-size:18px}
+  #hamburger-menu{top:100%;right:6px}
+  #main-area{flex-direction:column;min-height:0}
+  #mapArea{order:1;flex:1 1 auto;width:100%;height:auto;min-height:0}
+  #sidebar{order:2;flex:0 0 auto;width:min(94vw,620px);max-width:94vw;height:auto;max-height:23dvh;min-height:0;align-self:center;border:1px solid #2a3550;border-radius:10px 10px 0 0;padding:4px 6px;display:flex;flex-direction:row;align-items:flex-start;overflow-x:auto;overflow-y:auto;gap:5px;box-shadow:0 -3px 10px rgba(0,0,0,.35)}
+  #selectedPanel{flex:1 0 100%;min-width:0}
+  .panel{padding:6px}
+  .panel h2{font-size:11px}
+  .stat{font-size:10px}
+  button{min-height:34px;font-size:11px;padding:7px 5px;touch-action:manipulation}
+  button.small{min-height:30px;font-size:10px}
+  #toast-container{top:6px;right:6px;width:min(220px,65%);max-height:35%}
+  #placement-hint{top:8px;font-size:11px;padding:7px 12px}
+  #building-mini-panel{width:min(190px,65vw)}
+  .game-modal{padding:8px}
+  .game-modal-card{max-height:88dvh;overflow-y:auto;padding:15px}
+  #setup-modal{padding:18px}
+  #setup-modal h1{font-size:clamp(30px,8vw,46px)}
+  #victory-modal h1{font-size:clamp(30px,8vw,46px)}
+}
+@media (max-width: 520px){
+  #top-bar{min-height:54px;padding:4px 6px}
+  #main-area{height:calc(100dvh - 54px);flex:1 1 auto}
+  #mapArea{flex:1 1 0;min-height:0}
+  #sidebar{width:min(92vw,560px);max-width:92vw;align-self:center;max-height:20dvh;flex:0 0 auto;margin:0 auto 3px;padding:4px 6px;border:1px solid #2a3550;border-radius:10px 10px 0 0;box-shadow:0 -4px 14px rgba(0,0,0,.42);gap:5px}
+  #selectedPanel{flex:0 0 auto;width:100%;min-width:0}
+  #sidebar .panel{flex:0 0 auto}
+  #sidebar .panel:not(#selectedPanel){min-width:145px}
+  .stat-box{font-size:9px;padding:4px 5px;gap:3px}
+  #main-area{height:calc(100dvh - 54px)}
+  #sidebar{max-height:27dvh}
+  #selectedPanel{padding:5px}
+  #selActions button,#buildActions button{min-height:36px}
+  .build-price-row{gap:4px}
+  .build-choice small{font-size:8px}
+  #hamburger-menu{width:min(210px,75vw)}
+  .modal-actions,.fleet-grid{gap:5px}
+}
+@media (orientation:landscape) and (max-height: 520px){
+  #top-bar{min-height:44px;height:44px;padding:3px 6px}
+  #main-area{flex-direction:row}
+  #mapArea{order:1;flex:1 1 0}
+  #sidebar{order:2;flex:0 0 165px;width:165px;max-height:none;height:100%;border-top:0;border-right:1px solid #2a3550;flex-direction:column;overflow-y:auto;overflow-x:hidden}
+  #stats-bar .stat-box{font-size:9px}
+  #main-area{height:calc(100dvh - 44px)}
+}
+@media (hover:none){
+  .country:hover{filter:none;stroke-width:.5}
+  button:hover{background:#2a6cb0}
+}
+
+/* ===== منوی دایره‌ای کوچک (به‌جای پنل پایین) ===== */
+#sidebar,#selectedPanel{display:none!important}
+body.attack-mode #radial{display:none!important}
+#radial{position:fixed;left:0;top:0;width:0;height:0;z-index:200;display:none;direction:rtl}
+#rad-info{position:absolute;left:0;transform:translate(-50%,-100%);width:max-content;max-width:90vw;text-align:center;background:rgba(11,20,38,.96);border:1px solid #58c9f3;border-radius:14px;padding:5px 10px;font-size:11px;line-height:1.5;color:#eaf6ff;pointer-events:none;box-shadow:0 4px 14px #000a}
+#rad-info.pick{border-color:#ffd166;color:#ffd166}
+#rad-info .bad{color:#ff8a8a}
+.rad-item{position:absolute!important;width:40px!important;height:40px!important;min-height:0!important;margin:-20px 0 0 -20px!important;padding:0!important;border-radius:50%!important;border:1.5px solid #58c9f3!important;background:rgba(14,28,52,.97)!important;color:#fff;font-size:19px!important;line-height:1;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 10px #000a;animation:radIn .18s ease-out both;transition:transform .12s}
+.rad-item.dis{opacity:.45}
+.rad-item.active{border-color:#ffd166!important;background:#2a6cb0!important;transform:scale(1.18);opacity:1}
+#rad-center{position:absolute!important;left:0;top:0;width:50px!important;height:50px!important;min-height:0!important;margin:-25px 0 0 -25px!important;padding:0!important;border-radius:50%!important;border:2px solid #58c9f3!important;background:rgba(11,20,38,.97)!important;color:#fff;font-size:18px!important;line-height:1.05;display:flex;flex-direction:column;align-items:center;justify-content:center;box-shadow:0 3px 12px #000b}
+#rad-center small{font-size:9px;color:#ffd166}
+#rad-center.go{background:#1f8a4c!important;border-color:#7dffb0!important}
+#rad-center.go small{color:#fff}
+@keyframes radIn{from{opacity:0;transform:scale(.3)}}
+#map-svg text.minor-label{display:none}
+
+/* Final menu layout override: left menu + right online lobby */
+#setup-modal{
+ display:grid!important;
+ grid-template-columns:minmax(300px,420px) minmax(320px,470px)!important;
+ grid-template-rows:auto!important;
+ gap:clamp(20px,4vw,56px)!important;
+ justify-content:center!important;align-content:center!important;align-items:center!important;
+ padding:clamp(18px,4vw,56px)!important;
+ direction:ltr!important;text-align:left!important;
+ background:radial-gradient(ellipse at 70% 48%,rgba(16,91,145,.55),transparent 44%),radial-gradient(ellipse at 50% 50%,#102b49 0%,#071426 60%,#020711 100%)!important;
+}
+#setup-modal:before{content:'🌍'!important;left:34%!important;top:50%!important;transform:translate(-50%,-50%)!important;font-size:min(78vw,850px)!important;opacity:.07!important}
+#setup-modal:after{display:none!important}
+#setup-modal #menu-left-panel{grid-column:1!important;grid-row:1!important;width:100%!important;max-width:420px!important;padding:clamp(22px,3vw,34px)!important;border:1px solid rgba(75,180,255,.42)!important;border-radius:22px!important;background:linear-gradient(155deg,rgba(8,24,46,.97),rgba(4,12,27,.94))!important;box-shadow:0 20px 70px #0009,inset 0 1px 0 #ffffff16!important;direction:rtl!important;text-align:center!important}
+#setup-modal #menu-left-panel h1{font-size:clamp(30px,4vw,48px)!important;color:#f3f9ff!important;margin:0 0 6px!important;text-shadow:0 0 16px #149cff,0 3px 4px #000!important}
+#setup-modal #menu-left-panel .menu-kicker{font-size:10px!important;letter-spacing:2px!important;color:#7fcaff!important;margin-bottom:26px!important;direction:ltr!important}
+#setup-modal #menu-left-panel .menu-section-title{font-size:13px!important;color:#d9edff!important;text-align:right!important;margin:0 0 8px!important}
+#setup-modal #menu-left-panel select{display:block!important;width:100%!important;max-width:none!important;margin:9px 0!important;padding:13px 14px!important;border-radius:10px!important;background:#0d2038!important;color:#f4f9ff!important;border:1px solid #3479aa!important;font-size:14px!important}
+#setup-modal #menu-left-panel button#single-player-start{display:block!important;width:100%!important;max-width:none!important;margin:18px 0 0!important;padding:15px!important;border:1px solid #83f0a2!important;border-radius:12px!important;background:linear-gradient(110deg,#087a38,#17bb58)!important;color:white!important;font-size:16px!important;box-shadow:0 8px 26px #00a94b44!important}
+#setup-modal #menu-left-panel .menu-footer{margin-top:22px!important;padding-top:13px!important;border-top:1px solid #ffffff18!important;color:#7698b6!important;font-size:10px!important}
+#setup-modal #online-lobby{grid-column:2!important;grid-row:1!important;width:100%!important;max-width:470px!important;margin:0!important;padding:clamp(20px,3vw,28px)!important;border:1px solid #168bdb!important;border-radius:20px!important;background:linear-gradient(155deg,rgba(5,25,51,.98),rgba(3,12,29,.97))!important;box-shadow:0 20px 70px #0009,0 0 28px #078be533!important;direction:rtl!important;text-align:right!important}
+#setup-modal #online-lobby>div:first-child{font-size:21px!important;color:#e8f7ff!important;padding-bottom:13px!important;border-bottom:1px solid #ffffff20!important}
+#setup-modal #online-lobby>div:nth-child(2){font-size:12px!important;color:#a9c7e1!important;margin-top:12px!important}
+#setup-modal #online-lobby button{width:auto!important;min-width:0!important;border-radius:9px!important;background:linear-gradient(110deg,#075da8,#087fce)!important;border:1px solid #48baff!important;color:#fff!important}
+@media(max-width:760px){
+ #setup-modal{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:auto auto!important;gap:14px!important;align-content:start!important;justify-items:center!important;overflow-y:auto!important;padding:16px 12px!important}
+ #setup-modal #menu-left-panel{grid-column:1!important;grid-row:1!important;width:100%!important;max-width:480px!important;padding:18px!important}
+ #setup-modal #menu-left-panel h1{font-size:30px!important}
+ #setup-modal #menu-left-panel .menu-kicker{margin-bottom:14px!important}
+ #setup-modal #menu-left-panel .menu-footer{display:none!important}
+ #setup-modal #online-lobby{grid-column:1!important;grid-row:2!important;width:100%!important;max-width:480px!important;padding:16px!important}
+ #setup-modal #online-lobby>div:first-child{font-size:17px!important}
+}
+
+</style>
+</head>
+<body class="bg-blue">
+<div id="game">
+  <div id="top-bar">
+    <div id="stats-bar">
+      <div class="stat-box">💰 <span id="hudMoney">0</span></div>
+      <div class="stat-box">🪖 <span id="hudArmy">0</span></div>
+      <div class="stat-box">🛢 <span id="hudOil">0</span></div>
+      <div class="stat-box">🚀 <span id="hudMissiles">0</span></div>
+      <div class="stat-box">☢️ <span id="hudNukes">0</span></div>
+      <div class="stat-box">🛩️ <span id="hudJets">0</span></div>
+      <div class="stat-box">🏴 <span id="hudTerritories">0</span></div>
+    </div>
+    
+    <div id="right-controls">
+      <div id="diplo-bar"></div>
+      <button id="hamburger-btn" onclick="toggleMenu()">☰</button>
+      <div id="hamburger-menu">
+        <button class="green" onclick="saveGame()">💾 ذخیره بازی</button>
+        <button class="green" onclick="loadGame()">📂 بارگذاری</button>
+        <button class="purple" onclick="openFleetMenu()">🛩️ ناوگان و هواپیمایی</button>
+        <button class="danger" onclick="resetGame()">🔄 ریست بازی</button>
+        <div style="height:1px;background:#4fc3f7;margin:5px 0"></div>
+        <div style="display:flex;gap:5px">
+          <button class="small" onclick="setTheme('blue')">☀️ لایت مود</button>
+          <button class="small" onclick="setTheme('black')">🌙 دارک مود</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="main-area">
+    <div id="mapArea">
+      <div id="placement-hint">👆 برای شلیک، روی نقشه کلیک کنید</div>
+      <svg id="map-svg" viewBox="0 0 1400 700" preserveAspectRatio="none"></svg>
+      <canvas id="fx-canvas" width="1400" height="700"></canvas>
+      <div id="building-mini-panel"><h3 id="building-mini-title">مدیریت ساختمان</h3><div id="building-mini-info" class="mini-meta"></div><div id="building-special-actions" class="mini-actions" style="margin:5px 0;flex-wrap:wrap"></div><div class="mini-actions"><button class="gold" id="building-mini-upgrade">⬆️ ارتقا</button><button class="danger" id="building-mini-delete">🗑 حذف</button><button id="building-mini-close">✕</button></div></div>
+      <div id="toast-container"></div>
+    </div>
+
+    <div id="sidebar">
+      <div class="panel" id="selectedPanel" style="display:none">
+        <h2 id="selTitle">کشور</h2>
+        <div class="stat"><span>وضعیت:</span><span id="selStatus"></span></div>
+        <div class="stat"><span>🪖 نیروهای زمینی:</span><span id="selArmy"></span></div>
+        <div class="stat"><span>💰 پول کشور:</span><span id="selMoney"></span></div>
+        <div id="selActions" style="margin-top:8px"></div>
+        <div id="buildActions" style="display:none;margin-top:8px;border-top:1px solid #2a3550;padding-top:8px">
+          <h2 style="font-size:10px;border:none;margin-bottom:4px">🏗 ساخت (انتخاب مکان)</h2>
+          <div class="btn-row build-price-row"><div class="build-choice"><button class="small" onclick="startPlacement('port')">🚢 بندر</button><small>۱۵۰ 💰</small></div><div class="build-choice"><button class="small" onclick="startPlacement('airport')">✈️ فرودگاه</button><small>۲۲۵ 💰</small></div></div>
+          <div class="btn-row build-price-row"><div class="build-choice"><button class="small" onclick="startPlacement('barracks')">🏰 پادگان</button><small>۱۲۰ 💰</small></div><div class="build-choice"><button class="small" onclick="startPlacement('missile')">🚀 پایگاه موشکی</button><small>۳۰۰ 💰</small></div></div>
+          <div class="btn-row build-price-row"><div class="build-choice"><button class="small" onclick="startPlacement('defense')">🛡 پدافند</button><small>۱۸۰ 💰</small></div><div class="build-choice"><button class="small" onclick="startPlacement('army')">🪖 مرکز ارتش</button><small>۱۳۵ 💰</small></div></div>
+          <div class="btn-row build-price-row"><div class="build-choice"><button class="small" onclick="startPlacement('nuke')">☢️ پایگاه اتمی</button><small>۶۰۰ 💰</small></div><div class="build-choice"><button class="small" onclick="startPlacement('jet')">🛩️ پایگاه جنگنده</button><small>۳۷۵ 💰</small></div></div>
+          <h2 style="font-size:10px;border:none;margin:8px 0 4px">🏭 تولید تسلیحات</h2>
+          <div class="btn-row"><button class="small purple" onclick="buyMissile()">🚀 ساخت موشک (۵۰💰)</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="radial"><div id="rad-info"></div><div id="rad-ring"></div><button id="rad-center" onclick="radCenter()">✕</button></div>
+
+<div id="setup-modal">
+  <section id="menu-left-panel">
+    <h1>🌍 World Conquest</h1>
+    <div class="menu-kicker">STRATEGY • CONQUER • DOMINATE</div>
+    <div class="menu-section-title">تنظیمات شروع بازی</div>
+    <select id="startCountry"></select>
+    <select id="difficulty" style="border-color:#ffd700; color:#ffd700;">
+      <option value="easy">🟢 آسان (دشمنان کند)</option>
+      <option value="normal" selected>🟡 متوسط (متعادل)</option>
+      <option value="hard">🔴 سخت (دشمنان تهاجمی)</option>
+    </select>
+    <button id="single-player-start" onclick="startGame()">▶ شروع بازی تک‌نفره</button>
+    <div class="menu-footer">WORLD CONQUEST • فرماندهی جهان در دستان تو</div>
+  </section>
+  <div id="online-lobby" style="position:relative;width:min(340px,88vw);margin-top:16px;padding:13px;background:rgba(7,22,42,.92);border:1px solid #35b8e7;border-radius:12px;box-shadow:0 8px 24px #0007">
+    <div style="font-size:17px;font-weight:bold;color:#7edcff;margin-bottom:8px">🌐 بازی آنلاین سه‌نفره</div>
+    <div style="font-size:11px;color:#c7e5f4;line-height:1.7;margin-bottom:8px">یک اتاق بساز یا با کد دعوت وارد اتاق دوستت شو. هر بازیکن باید کشور متفاوتی انتخاب کند.</div>
+    <div style="display:flex;gap:6px;align-items:center">
+      <button style="flex:1;width:auto;font-size:12px;padding:9px;margin:0" onclick="onlineCreateRoom()">ساخت اتاق</button>
+      <input id="online-room-code" maxlength="6" placeholder="کد اتاق" style="width:105px;min-width:0;padding:8px;border-radius:6px;border:1px solid #4fc3f7;background:#10243a;color:white;text-align:center;font-size:14px;text-transform:uppercase">
+      <button style="flex:1;width:auto;font-size:12px;padding:9px;margin:0" onclick="onlineJoinRoom()">ورود</button>
+    </div>
+    <div id="online-room-status" style="font-size:11px;color:#ffd166;margin-top:8px;min-height:18px">وضعیت: آفلاین</div>
+    <div id="online-player-list" style="font-size:11px;color:#eaf8ff;line-height:1.9;text-align:right"></div>
+    <div style="display:flex;gap:6px;margin-top:7px">
+      <button id="online-ready-btn" class="green" style="display:none;flex:1;width:auto;font-size:12px;padding:9px;margin:0" onclick="onlineToggleReady()">آماده‌ام</button>
+      <button id="online-start-btn" class="gold" style="display:none;flex:1;width:auto;font-size:12px;padding:9px;margin:0" onclick="onlineStartGame()">شروع بازی (۳ نفر)</button>
+    </div>
+  </div>
+</div>
+
+<div id="building-modal" class="game-modal"><div class="game-modal-card"><button class="modal-close" onclick="closeGameModal('building-modal')">✕</button><h2 id="building-modal-title">مدیریت ساختمان</h2><div id="building-modal-info"></div><div class="modal-actions"><button class="gold" id="upgrade-building-btn">⬆️ ارتقا</button><button class="danger" id="delete-building-btn">🗑 حذف ساختمان</button></div></div></div>
+<div id="fleet-modal" class="game-modal" aria-hidden="true"><div class="game-modal-card"><button class="modal-close" onclick="closeGameModal('fleet-modal')">✕</button><h2>🛩️ ناوگان هوایی و دریایی</h2><p>ساخت ناوگان و تصاحب دارایی تجاری کشورهای دیگر</p><div class="fleet-grid"><button onclick="buildTradePlane()">✈️ ساخت هواپیمای تجاری<br>۱۸۰💰</button><button onclick="buildTradeShip()">🚢 ساخت کشتی تجاری<br>۲۲۰💰</button></div><div id="fleet-counts"></div><div id="fleet-steal-actions"></div></div></div>
+<div id="victory-modal">
+  <h1>🎉 پیروزی! 🎉</h1>
+  <p>شما با فتح ۷۰ درصد از جهان، امپراتوری خود را بنا نهادید!</p>
+  <button class="gold" onclick="resetGame()">بازی جدید</button>
+</div>
+
+<script>
+// ================= سیستم صدا =================
+const AudioContext = window.AudioContext || window.webkitAudioContext;
+const audioCtx = new AudioContext();
+
+function playSound(type) {
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  const now = audioCtx.currentTime;
+  const master = audioCtx.createGain();
+  master.gain.value = 0.72;
+  const comp=audioCtx.createDynamicsCompressor(); comp.threshold.value=-18; comp.ratio.value=6; master.connect(comp); comp.connect(audioCtx.destination);
+
+  function tone(freq, duration, wave='sine', volume=0.12, endFreq=null, delay=0) {
+    const osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+    osc.type=wave; osc.frequency.setValueAtTime(freq,now+delay);
+    if(endFreq) osc.frequency.exponentialRampToValueAtTime(Math.max(1,endFreq),now+delay+duration);
+    gain.gain.setValueAtTime(0.0001,now+delay);
+    gain.gain.linearRampToValueAtTime(volume,now+delay+0.012);
+    gain.gain.exponentialRampToValueAtTime(0.0001,now+delay+duration);
+    osc.connect(gain); gain.connect(master); osc.start(now+delay); osc.stop(now+delay+duration+0.03);
+  }
+  function noise(duration, volume=0.12, cutoff=1200, delay=0) {
+    const length=Math.max(1,Math.floor(audioCtx.sampleRate*duration));
+    const buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate), data=buffer.getChannelData(0);
+    for(let i=0;i<length;i++) data[i]=(Math.random()*2-1)*(1-i/length);
+    const src=audioCtx.createBufferSource(), filter=audioCtx.createBiquadFilter(), gain=audioCtx.createGain();
+    src.buffer=buffer; filter.type='lowpass'; filter.frequency.value=cutoff;
+    gain.gain.setValueAtTime(volume,now+delay); gain.gain.exponentialRampToValueAtTime(0.0001,now+delay+duration);
+    src.connect(filter); filter.connect(gain); gain.connect(master); src.start(now+delay);
+  }
+
+  function sweep(duration, volume, f0, f1, delay=0) {
+    const length=Math.floor(audioCtx.sampleRate*duration), buffer=audioCtx.createBuffer(1,length,audioCtx.sampleRate), d=buffer.getChannelData(0);
+    for(let i=0;i<length;i++) d[i]=Math.random()*2-1;
+    const src=audioCtx.createBufferSource(), f=audioCtx.createBiquadFilter(), g=audioCtx.createGain();
+    src.buffer=buffer; f.type='lowpass'; f.Q.value=.8;
+    f.frequency.setValueAtTime(f0,now+delay); f.frequency.exponentialRampToValueAtTime(Math.max(20,f1),now+delay+duration);
+    g.gain.setValueAtTime(0.0001,now+delay); g.gain.linearRampToValueAtTime(volume,now+delay+.008); g.gain.exponentialRampToValueAtTime(0.0001,now+delay+duration);
+    src.connect(f); f.connect(g); g.connect(master); src.start(now+delay);
+  }
+  if(type==='click') { tone(720,.055,'sine',.055,460); tone(1120,.035,'triangle',.025,null,.018); }
+  else if(type==='build') { tone(260,.16,'triangle',.08,420); tone(390,.18,'sine',.07,620,.13); tone(620,.22,'triangle',.055,900,.27); }
+  else if(type==='explosion') {
+    // انفجار واقعی: ترک اولیه، بدنه‌ی بوم با فیلتر پایین‌گذر در حال بسته‌شدن، رومبل بم، ضربه‌ی ساب و ترقّه‌ی آوار
+    noise(.05,.32,7000,0);
+    sweep(.9,.38,2200,70,0);
+    sweep(1.6,.22,520,45,.05);
+    tone(78,.85,'sine',.3,26,0); tone(150,.35,'sawtooth',.07,45,.01);
+    for(let i=0;i<9;i++) noise(.025+Math.random()*.03,.07*(1-i/10),2500+Math.random()*3000,.12+Math.random()*.9);
+  }
+  else if(type==='nuke') {
+    noise(.06,.38,6000,0);
+    sweep(2.6,.42,1500,45,0);
+    sweep(3.6,.26,320,35,.3);
+    tone(60,2.8,'sine',.38,16,0); tone(110,1.4,'sawtooth',.09,30,.05); tone(42,2.2,'sine',.25,14,.5);
+    for(let i=0;i<16;i++) noise(.03+Math.random()*.05,.08*(1-i/18),2000+Math.random()*3000,.2+Math.random()*2.2);
+  }
+  else if(type==='cash') { tone(660,.09,'sine',.07,880); tone(880,.12,'sine',.075,1180,.09); tone(1180,.18,'triangle',.065,1450,.2); }
+  else if(type==='launch') { noise(.32,.13,1500); tone(180,.42,'sawtooth',.12,620); tone(520,.22,'triangle',.05,260,.18); }
+  else if(type==='upgrade') { tone(420,.12,'triangle',.07,620); tone(620,.16,'sine',.08,940,.12); tone(940,.2,'triangle',.06,1240,.25); }
+  else if(type==='steal') { tone(260,.16,'sawtooth',.06,520); tone(740,.2,'triangle',.07,980,.18); }
+  else if(type==='conquer') { tone(392,.18,'triangle',.09); tone(494,.2,'triangle',.09,null,.16); tone(659,.34,'triangle',.1,null,.32); tone(784,.42,'sine',.08,null,.5); }
+}
+
+// ================= دیتای نقشه =================
+const MAP_IMAGE_URL = "https://upload.wikimedia.org/wikipedia/commons/8/80/World_map_-_low_resolution.svg";
+
+const COUNTRIES_BASE=[
+{name:'ایران',eng:'Iran',power:50,oil:80,pop:85,color:'#a3c4b5'},
+{name:'ترکیه',eng:'Turkey',power:45,oil:20,pop:80,color:'#f5b7b1'},
+{name:'عربستان',eng:'Saudi Arabia',power:55,oil:100,pop:40,color:'#f9e79f'},
+{name:'مصر',eng:'Egypt',power:40,oil:30,pop:100,color:'#d7bde2'},
+{name:'روسیه',eng:'Russia',power:80,oil:90,pop:140,color:'#abebc6'},
+{name:'چین',eng:'China',power:85,oil:50,pop:1400,color:'#f5cba7'},
+{name:'هند',eng:'India',power:70,oil:40,pop:1400,color:'#aed6f1'},
+{name:'ژاپن',eng:'Japan',power:60,oil:10,pop:125,color:'#f1948a'},
+{name:'آلمان',eng:'Germany',power:65,oil:15,pop:83,color:'#d5dbdb'},
+{name:'فرانسه',eng:'France',power:60,oil:10,pop:67,color:'#a9cce3'},
+{name:'انگلیس',eng:'United Kingdom',power:65,oil:30,pop:67,color:'#d2b4de'},
+{name:'ایتالیا',eng:'Italy',power:50,oil:10,pop:60,color:'#a2d9ce'},
+{name:'آمریکا',eng:'United States of America',power:100,oil:100,pop:330,color:'#85c1e9'},
+{name:'کانادا',eng:'Canada',power:60,oil:80,pop:38,color:'#f9e79f'},
+{name:'برزیل',eng:'Brazil',power:55,oil:50,pop:210,color:'#a9dfbf'},
+{name:'آرژانتین',eng:'Argentina',power:40,oil:20,pop:45,color:'#aed6f1'},
+{name:'استرالیا',eng:'Australia',power:50,oil:40,pop:25,color:'#f5cba7'},
+{name:'آفریقای جنوبی',eng:'South Africa',power:35,oil:30,pop:60,color:'#f5b7b1'},
+{name:'نیجریه',eng:'Nigeria',power:35,oil:70,pop:200,color:'#abebc6'},
+{name:'مکزیک',eng:'Mexico',power:40,oil:40,pop:130,color:'#f9e79f'},
+{name:'اندونزی',eng:'Indonesia',power:45,oil:40,pop:270,color:'#a3c4b5'},
+{name:'کره جنوبی',eng:'South Korea',power:55,oil:10,pop:52,color:'#d7bde2'},
+{name:'پاکستان',eng:'Pakistan',power:45,oil:20,pop:220,color:'#a2d9ce'},
+{name:'آفریقای مرکزی',eng:'Central African Republic',power:25,oil:20,pop:50,color:'#d5dbdb'}
+];
+const nameMap={};
+COUNTRIES_BASE.forEach(c=>{nameMap[c.eng]=c.name});
+
+const COUNTRY_COORDS = {
+  "Iran": [810, 345], "Turkey": [750, 310], "Saudi Arabia": [770, 380],
+  "Egypt": [700, 380], "Russia": [880, 220], "China": [980, 330],
+  "India": [850, 390], "Japan": [1070, 340], "Germany": [680, 270],
+  "France": [650, 280], "United Kingdom": [620, 250], "Italy": [690, 300],
+  "United States of America": [350, 300], "Canada": [350, 220],
+  "Brazil": [480, 480], "Argentina": [450, 580], "Australia": [1100, 520],
+  "South Africa": [750, 530], "Nigeria": [700, 420], "Mexico": [280, 360],
+  "Indonesia": [1000, 450], "South Korea": [1050, 360], "Pakistan": [830, 370],
+  "Central African Republic": [740, 460]
+};
+
+// لیست کشورهایی که به آب دسترسی دارند (برای بندر)
+const COASTAL_COUNTRIES = ["Iran","Turkey","Saudi Arabia","Egypt","Russia","China","India","Japan","Germany","France","United Kingdom","Italy","United States of America","Canada","Brazil","Argentina","Australia","South Africa","Nigeria","Mexico","Indonesia","South Korea","Pakistan"];
+
+const COUNTRY_COLORS = {
+  "Iran": "#4caf50", "Turkey": "#f44336", "Saudi Arabia": "#ffeb3b", "Egypt": "#9c27b0",
+  "Russia": "#3f51b5", "China": "#e91e63", "India": "#ff9800", "Japan": "#00bcd4",
+  "Germany": "#795548", "France": "#2196f3", "United Kingdom": "#673ab7", "Italy": "#8bc34a",
+  "United States of America": "#03a9f4", "Canada": "#ff5722", "Brazil": "#009688",
+  "Argentina": "#cddc39", "Australia": "#ffc107", "South Africa": "#ff4081",
+  "Nigeria": "#4caf50", "Mexico": "#ff9800", "Indonesia": "#009688",
+  "South Korea": "#9c27b0", "Pakistan": "#8bc34a", "Central African Republic": "#795548"
+};
+
+const BUILDING_STYLES = {
+  port:     { color: '#2980b9', label: '🚢' },
+  airport:  { color: '#ecf0f1', label: '✈️' },
+  barracks: { color: '#7f8c8d', label: '🏰' },
+  missile:  { color: '#e74c3c', label: '🚀' },
+  defense:  { color: '#2980b9', label: '🛡' },
+  army:     { color: '#27ae60', label: '🪖' },
+  nuke:     { color: '#f1c40f', label: '☢️' },
+  jet:      { color: '#8e44ad', label: '🛩️' }
+};
+const BUILD_COSTS={port:150,airport:225,barracks:120,missile:300,defense:180,army:135,nuke:600,jet:375};
+const BUILD_TIMES={port:10,airport:12,barracks:6,missile:15,defense:8,army:7,nuke:20,jet:14}; // زمان ساخت به ثانیه
+
+let state, svg, zoomBehavior, g;
+let economyTimer = null;
+let aiTimer = null;
+let autoTradeTimer = null;
+let constructionTimer = null;
+let difficulty = 'normal';
+const canvas=document.getElementById('fx-canvas');
+const ctx=canvas.getContext('2d');
+// وضوح لایه افکت متناسب با نمایشگر تنظیم می‌شود تا ساختمان‌ها روی موبایل کشیده و مات نشوند.
+let fxCssWidth=0,fxCssHeight=0,fxPixelRatio=0;
+function resizeFxCanvas(){
+  const rect=canvas.getBoundingClientRect();
+  const ratio=Math.min(window.devicePixelRatio||1,2.5);
+  if(rect.width>0&&rect.height>0&&(Math.abs(rect.width-fxCssWidth)>0.5||Math.abs(rect.height-fxCssHeight)>0.5||ratio!==fxPixelRatio)){
+    fxCssWidth=rect.width;fxCssHeight=rect.height;fxPixelRatio=ratio;
+    canvas.width=Math.max(1,Math.round(rect.width*ratio));
+    canvas.height=Math.max(1,Math.round(rect.height*ratio));
+  }
+}
+window.addEventListener('resize',resizeFxCanvas,{passive:true});
+window.addEventListener('orientationchange',resizeFxCanvas,{passive:true});
+// Cache ساختمان‌ها حفظ می‌شود؛ وضوح بالا بدون بزرگ‌کردن اندازه نمایشی.
+const buildingCache=document.createElement('canvas');
+const BUILDING_RENDER_SCALE=4;
+buildingCache.width=1400*BUILDING_RENDER_SCALE; buildingCache.height=700*BUILDING_RENDER_SCALE;
+const buildingCacheCtx=buildingCache.getContext('2d');
+buildingCacheCtx.imageSmoothingEnabled=false;
+let buildingCacheTime=0;
+
+let placementMode = null;
+let strikeMode = null;
+let selectedMissileTarget = null;
+let attackModeActive = false;
+let hoverX = 0, hoverY = 0;
+let currentTransform = d3.zoomIdentity;
+let WORLD_FEATURES = [];
+let WORLD_NEIGHBORS = [];
+let WORLD_SOURCE_GEOMS = [];
+let WORLD_TOPOLOGY = null;
+let WORLD_PROJECTION = null;
+let WORLD_PATH = null;
+let worldDataReady = false;
+let worldDataPromise = null; // یک بارگذاری مشترک؛ از درخواست‌های هم‌زمان نقشه جلوگیری می‌کند
+let gameStarting = false;
+const WORLD_DATA_URL = 'https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json';
+
+const LANDLOCKED_COUNTRIES = new Set([
+  'Afghanistan','Armenia','Azerbaijan','Belarus','Bhutan','Bolivia','Botswana',
+  'Burkina Faso','Burundi','Central African Republic','Chad','Czechia','Ethiopia',
+  'Hungary','Kazakhstan','Kyrgyzstan','Laos','Lesotho','Liechtenstein','Luxembourg',
+  'Malawi','Mali','Moldova','Mongolia','Nepal','Niger','North Macedonia','Paraguay',
+  'Rwanda','San Marino','Serbia','Slovakia','South Sudan','Swaziland','Switzerland',
+  'Tajikistan','Turkmenistan','Uganda','Uzbekistan','Zambia','Zimbabwe'
+]);
+
+function stableCountryColor(name){
+  let h=0; for(let i=0;i<name.length;i++) h=(h*31+name.charCodeAt(i))>>>0;
+  const hue=h%360; return `hsl(${hue}, 58%, 58%)`;
+}
+
+function countriesShareLandBorder(a,b){
+  if(!a||!b||a.mapIndex==null||b.mapIndex==null)return false;
+  return !!(WORLD_NEIGHBORS[a.mapIndex]&&WORLD_NEIGHBORS[a.mapIndex].has(b.mapIndex));
+}
+
+async function loadWorldCountriesInternal(){
+  if(worldDataReady) return;
+  const response=await fetch(WORLD_DATA_URL);
+  if(!response.ok) throw new Error('دریافت نقشه کشورها ناموفق بود');
+  const topology=await response.json();
+  WORLD_TOPOLOGY=topology;
+  const allFeatures=topojson.feature(topology,topology.objects.countries).features;
+  const allNeighbors=topojson.neighbors(topology.objects.countries.geometries);
+  const kept=[]; const keptGeoms=[]; const originalToKept=new Map();
+  allFeatures.forEach((f,i)=>{if(f.properties&&f.properties.name&&f.properties.name!=='Antarctica'){originalToKept.set(i,kept.length);kept.push(f);keptGeoms.push(topology.objects.countries.geometries[i]);}});
+  WORLD_FEATURES=kept;
+  WORLD_NEIGHBORS=kept.map((f,keptIndex)=>{
+    const originalIndex=[...originalToKept.entries()].find(([,v])=>v===keptIndex)?.[0];
+    return new Set((allNeighbors[originalIndex]||[]).map(i=>originalToKept.get(i)).filter(i=>i!==undefined));
+  });
+
+  const seeds=new Map(COUNTRIES_BASE.map(c=>[c.eng,c]));
+  COUNTRIES_BASE.splice(0,COUNTRIES_BASE.length,...WORLD_FEATURES.map((feature,index)=>{
+    const eng=feature.properties.name;
+    const seed=seeds.get(eng);
+    const name=eng; // نام تمام کشورها در رابط بازی انگلیسی است
+    const hash=eng.split('').reduce((a,ch)=>((a*33)+ch.charCodeAt(0))>>>0,5381);
+    return {
+      ...(seed||{power:30+(hash%51),oil:10+(hash%61),pop:20+(hash%180),color:stableCountryColor(eng)}),
+      name,eng,featureIndex:index,hasCoast:!LANDLOCKED_COUNTRIES.has(eng)
+    };
+  }));
+
+  Object.keys(nameMap).forEach(k=>delete nameMap[k]);
+  Object.keys(COUNTRY_COORDS).forEach(k=>delete COUNTRY_COORDS[k]);
+  Object.keys(COUNTRY_COLORS).forEach(k=>delete COUNTRY_COLORS[k]);
+  COUNTRIES_BASE.forEach(c=>{
+    nameMap[c.eng]=c.name;
+    COUNTRY_COLORS[c.eng]=c.color || stableCountryColor(c.eng);
+  });
+
+  WORLD_PROJECTION=d3.geoNaturalEarth1().fitExtent([[-55,-28],[1455,728]],{type:'FeatureCollection',features:WORLD_FEATURES});
+  WORLD_PATH=d3.geoPath(WORLD_PROJECTION);
+  WORLD_FEATURES.forEach((feature,index)=>{
+    feature.geometry=homelandGeometry(feature);
+    const c=COUNTRIES_BASE[index];
+    const center=WORLD_PROJECTION(d3.geoCentroid(feature));
+    COUNTRY_COORDS[c.eng]=center;
+  });
+  absorbSmallCountries(keptGeoms);
+  worldDataReady=true;
+}
+
+// همه بخش‌های بازی (منوی شروع و شروع آنلاین) از یک Promise مشترک استفاده می‌کنند.
+function loadWorldCountries(){
+  if(worldDataReady) return Promise.resolve();
+  if(!worldDataPromise){
+    worldDataPromise=loadWorldCountriesInternal().catch(error=>{
+      worldDataPromise=null;
+      throw error;
+    });
+  }
+  return worldDataPromise;
+}
+
+// چندضلعی اصلی کشور را نگه می‌دارد و تکه‌های خیلی دور (مثل گویانِ فرانسه) را حذف می‌کند.
+function homelandGeometry(feature){
+  const g=feature&&feature.geometry;
+  if(!g||g.type==='Polygon'||g.type!=='MultiPolygon'||!g.coordinates||g.coordinates.length<2) return g;
+  const parts=g.coordinates.map(coords=>({type:'Feature',geometry:{type:'Polygon',coordinates:coords}}));
+  const areas=parts.map(p=>Math.abs(d3.geoArea(p)));
+  let best=0;
+  for(let i=1;i<areas.length;i++) if(areas[i]>areas[best]) best=i;
+  const mainC=d3.geoCentroid(parts[best]);
+  const maxD=22*Math.PI/180;
+  const kept=[];
+  parts.forEach((p,i)=>{
+    if(i===best || d3.geoDistance(mainC,d3.geoCentroid(p))<=maxD) kept.push(g.coordinates[i]);
+  });
+  if(!kept.length) return g;
+  if(kept.length===1) return {type:'Polygon',coordinates:kept[0]};
+  return {type:'MultiPolygon',coordinates:kept};
+}
+
+// کشورهای کوچک، از جمله بیشتر اروپای کوچک، فقط به بزرگ‌ترین همسایهٔ زمینی می‌پیوندند.
+function absorbSmallCountries(keptGeoms){
+  const forcedSmallMerge=new Set([
+    'United Arab Emirates','Bahrain','Qatar','Kuwait','Lebanon',
+    'Monaco','Andorra','San Marino','Liechtenstein','Luxembourg',
+    'Singapore','Brunei','Vatican','Malta','Cyprus',
+    'Belgium','Netherlands','Switzerland','Austria','Czechia','Czech Republic',
+    'Slovakia','Hungary','Portugal','Denmark','Ireland','Greece','Bulgaria',
+    'Serbia','Croatia','Slovenia','Bosnia and Herzegovina','Albania',
+    'North Macedonia','Montenegro','Kosovo','Moldova','Estonia','Latvia','Lithuania',
+    'Belarus','Armenia','Georgia','Azerbaijan','Israel','Jordan','Nepal','Bhutan','Mongolia',
+    'Bangladesh','Sri Lanka','Cambodia','Laos','Taiwan','Libya','Zimbabwe'
+  ]);
+  const neverMerge=new Set([
+    'France','Germany','Spain','Italy','Poland','Ukraine','United Kingdom','Russia',
+    'Sweden','Norway','Finland','Romania','Turkey','Iran','Iraq','Syria','Saudi Arabia',
+    'Egypt','India','Pakistan','China','United States of America','Canada','Brazil',
+    'Mexico','Argentina','Australia','Japan','Indonesia','South Africa','Nigeria'
+  ]);
+  const n=COUNTRIES_BASE.length;
+  const area=WORLD_FEATURES.map(f=>Math.abs(d3.geoArea(f)));
+  const threshold=160000/510072000*4*Math.PI;
+  const small=COUNTRIES_BASE.map((c,i)=>!neverMerge.has(c.eng)&&(forcedSmallMerge.has(c.eng)||area[i]<threshold));
+  const host=new Array(n).fill(-1);
+  function largestNeighbor(i,pred){
+    let best=-1;
+    for(const j of WORLD_NEIGHBORS[i]){
+      if(pred&&!pred(j)) continue;
+      if(best<0||area[j]>area[best]) best=j;
+    }
+    return best;
+  }
+  function resolve(i,stack){
+    if(host[i]!==-1) return host[i];
+    if(!small[i]){host[i]=i;return i;}
+    if(stack.has(i)){host[i]=i;return i;}
+    stack.add(i);
+    let target=-1;
+    const countryName=COUNTRIES_BASE[i].eng;
+    if(countryName==='Mongolia'){
+      const russiaIndex=COUNTRIES_BASE.findIndex(c=>c.eng==='Russia');
+      if(russiaIndex>=0 && WORLD_NEIGHBORS[i].has(russiaIndex) && !small[russiaIndex]) target=russiaIndex;
+    } else if(countryName==='Libya'){
+      // لیبی باید به مصر بپیوندد، نه به الجزایر یا چاد.
+      const egyptIndex=COUNTRIES_BASE.findIndex(c=>c.eng==='Egypt');
+      if(egyptIndex>=0 && WORLD_NEIGHBORS[i].has(egyptIndex) && !small[egyptIndex]) target=egyptIndex;
+    } else if(countryName==='Zimbabwe'){
+      // زیمبابوه باید به آفریقای جنوبی بپیوندد.
+      const southAfricaIndex=COUNTRIES_BASE.findIndex(c=>c.eng==='South Africa');
+      if(southAfricaIndex>=0 && WORLD_NEIGHBORS[i].has(southAfricaIndex) && !small[southAfricaIndex]) target=southAfricaIndex;
+    }
+    if(target<0) target=largestNeighbor(i,j=>!small[j]);
+    if(target<0) target=largestNeighbor(i,j=>j!==i);
+    if(target<0){host[i]=i;return i;}
+    const h=resolve(target,stack);
+    host[i]=h;
+    return h;
+  }
+  for(let i=0;i<n;i++) resolve(i,new Set());
+  const groups=new Map();
+  for(let i=0;i<n;i++){
+    if(!groups.has(host[i])) groups.set(host[i],[]);
+    groups.get(host[i]).push(i);
+  }
+  for(const [h,members] of groups){
+    if(!small[h]) continue;
+    let external=-1;
+    const set=new Set(members);
+    for(const i of members){
+      for(const j of WORLD_NEIGHBORS[i]){
+        if(set.has(j)||small[j]) continue;
+        if(external<0||area[j]>area[external]) external=j;
+      }
+    }
+    const dest=external>=0?host[external]:h;
+    for(const i of members) host[i]=dest;
+  }
+  const finalGroups=new Map();
+  for(let i=0;i<n;i++){
+    const h=host[i];
+    if(!finalGroups.has(h)) finalGroups.set(h,[]);
+    finalGroups.get(h).push(i);
+  }
+  const newFeatures=[];
+  const newCountries=[];
+  const newSourceGeoms=[];
+  const indexOfHost=new Map();
+  let k=0;
+  for(const [h,members] of finalGroups){
+    indexOfHost.set(h,k);
+    const base={...COUNTRIES_BASE[h]};
+    for(const i of members){
+      if(i===h) continue;
+      const s=COUNTRIES_BASE[i];
+      base.power=(base.power||0)+(s.power||0);
+      base.oil=(base.oil||0)+(s.oil||0);
+      base.pop=(base.pop||0)+(s.pop||0);
+      if(s.hasCoast) base.hasCoast=true;
+    }
+    let geometry=WORLD_FEATURES[h].geometry;
+    if(members.length>1){
+      try{ geometry=topojson.merge(WORLD_TOPOLOGY,members.map(i=>keptGeoms[i])); }
+      catch(e){ geometry=WORLD_FEATURES[h].geometry; }
+    }
+    const feature={type:'Feature',properties:{name:base.eng},geometry};
+    feature.geometry=homelandGeometry(feature);
+    newFeatures.push(feature);
+    newSourceGeoms.push(members.map(i=>keptGeoms[i]));
+    base.featureIndex=k;
+    newCountries.push(base);
+    k++;
+  }
+  const newNeigh=newFeatures.map(()=>new Set());
+  for(let i=0;i<n;i++){
+    const a=indexOfHost.get(host[i]);
+    for(const j of WORLD_NEIGHBORS[i]){
+      const b=indexOfHost.get(host[j]);
+      if(a!==undefined&&b!==undefined&&a!==b) newNeigh[a].add(b);
+    }
+  }
+  WORLD_FEATURES=newFeatures;
+  WORLD_SOURCE_GEOMS=newSourceGeoms;
+  WORLD_NEIGHBORS=newNeigh;
+  COUNTRIES_BASE.splice(0,COUNTRIES_BASE.length,...newCountries);
+  Object.keys(nameMap).forEach(key=>delete nameMap[key]);
+  Object.keys(COUNTRY_COORDS).forEach(key=>delete COUNTRY_COORDS[key]);
+  COUNTRIES_BASE.forEach((c,index)=>{
+    nameMap[c.eng]=c.name;
+    c.featureIndex=index;
+    const center=WORLD_PROJECTION(d3.geoCentroid(WORLD_FEATURES[index]));
+    COUNTRY_COORDS[c.eng]=(center&&isFinite(center[0])&&isFinite(center[1]))?center:[700,350];
+  });
+}
+
+window.addEventListener('load', async ()=>{
+  const select=document.getElementById('startCountry');
+  try{
+    await loadWorldCountries();
+    select.innerHTML='';
+    [...COUNTRIES_BASE].sort((a,b)=>a.eng.localeCompare(b.eng,'en',{sensitivity:'base'})).forEach(c=>{
+      let opt=document.createElement('option');
+      opt.value=c.name; opt.textContent=c.name;
+      select.appendChild(opt);
+    });
+    select.value='Iran';
+  }catch(error){
+    showToast('خطا در بارگذاری نقشه جهان. اتصال اینترنت را بررسی کن.');
+    console.error(error);
+  }
+});
+
+function toggleMenu() { playSound('click'); const menu = document.getElementById('hamburger-menu'); menu.style.display = menu.style.display === 'flex' ? 'none' : 'flex'; }
+function setTheme(theme){
+  playSound('click');
+  const mapArea = document.getElementById('mapArea');
+  document.body.classList.remove('bg-blue','bg-black');
+  if(theme === 'blue') {
+    document.body.classList.add('bg-blue');
+    mapArea.style.background = '#8fd3f4';
+  } else {
+    document.body.classList.add('bg-black');
+    mapArea.style.background = '#062b4d';
+  }
+}
+function showToast(msg){ const c=document.getElementById('toast-container'); const d=document.createElement('div'); d.className='toast'; d.textContent=msg; c.appendChild(d); while(c.children.length>5)c.removeChild(c.firstChild); setTimeout(()=>{if(d.parentNode)d.parentNode.removeChild(d)},3000); }
+function setAttackMode(active){attackModeActive=!!active;document.body.classList.toggle('attack-mode',attackModeActive);}
+
+// ================= بازی آنلاین: اتاق و لابی سه‌نفره =================
+let onlineSocket=null, onlineMode=false, onlineRoomId=null, onlinePlayerId=null;
+let onlineIsHost=false, onlineReady=false, onlineRoster=[];
+let onlineSyncTimer=null, onlineLastWorldSent={countries:{},buildings:{}};
+function onlineStatus(message){const el=document.getElementById('online-room-status');if(el)el.textContent=message;}
+function onlineConnect(){
+  if(typeof io!=='function'){onlineStatus('اتصال آنلاین در دسترس نیست؛ بازی را از طریق سرور اجرا کن.');return null;}
+  if(!onlineSocket){
+    onlineSocket=io({transports:['websocket','polling']});
+    onlineSocket.on('connect',()=>onlineStatus('متصل به سرور آنلاین'));
+    onlineSocket.on('disconnect',()=>onlineStatus('ارتباط با سرور قطع شد؛ در حال تلاش مجدد...'));
+    onlineSocket.on('connect_error',()=>onlineStatus('اتصال به سرور ناموفق بود. آدرس سرور را بررسی کن.'));
+    onlineSocket.on('room-created',d=>{onlineRoomId=d.roomId;onlinePlayerId=d.playerId;onlineIsHost=true;onlineReady=false;document.getElementById('online-room-code').value=d.roomId;onlineStatus('اتاق ساخته شد. کد دعوت: '+d.roomId);onlineRenderRoom(d);});
+    onlineSocket.on('room-joined',d=>{onlineRoomId=d.roomId;onlinePlayerId=d.playerId;onlineIsHost=false;onlineReady=false;onlineStatus('وارد اتاق '+d.roomId+' شدی.');onlineRenderRoom(d);});
+    onlineSocket.on('room-update',d=>{onlineRenderRoom(d);});
+    onlineSocket.on('room-error',d=>onlineStatus('خطا: '+(d.message||'درخواست انجام نشد')));
+    onlineSocket.on('world-state',d=>onlineApplyWorld(d));
+    onlineSocket.on('game-start',async d=>{
+      const me=d.players.find(x=>x.id===onlinePlayerId);
+      if(!me){onlineStatus('اطلاعات بازیکن پیدا نشد.');return;}
+      onlineMode=true;onlineRoomId=d.roomId;onlineRoster=d.players;onlineReady=true;onlineLastWorldSent={countries:{},buildings:{}};
+      document.getElementById('startCountry').value=me.country;
+      onlineStatus('بازی آنلاین شروع شد؛ کشور تو: '+me.country);
+      await startGame();
+      onlineStartWorldSync();
+      onlineSocket.emit('world-request',{roomId:d.roomId});
+      showToast('🌐 بازی سه‌نفره آنلاین شروع شد.');
+    });
+  }
+  return onlineSocket;
+}
+function onlineApplyWorld(packet){
+  if(!onlineMode||!state||!packet||packet.roomId!==onlineRoomId)return;
+  const incoming=Array.isArray(packet.countries)?packet.countries:[];
+  const byName=new Map(state.countries.map(c=>[c.name,c]));
+  incoming.forEach(remote=>{
+    if(!remote||!remote.name)return;
+    const local=byName.get(remote.name);
+    const merged={...(local||{}),...remote};
+    merged.isPlayer=merged.owner===state.playerCountry;
+    if(local)Object.assign(local,merged);else state.countries.push(merged);
+    onlineLastWorldSent.countries[remote.name]=JSON.stringify(remote);
+  });
+  if(packet.buildings&&typeof packet.buildings==='object'){
+    Object.entries(packet.buildings).forEach(([name,list])=>{
+      state.buildings[name]=Array.isArray(list)?list:[];
+      onlineLastWorldSent.buildings[name]=JSON.stringify(state.buildings[name]);
+    });
+  }
+  buildingCacheTime=0;
+  updateUI();updateMapColors();renderDiplomacy();
+  if(state.selected)selectCountry(state.selected);
+}
+function onlineStartWorldSync(){
+  if(!onlineMode||!onlineSocket||onlineSyncTimer)return;
+  onlineSyncTimer=setInterval(()=>{
+    if(!state||!onlineSocket?.connected||!onlineRoomId)return;
+    const changedCountries=[];
+    state.countries.forEach(c=>{
+      const copy={...c};delete copy.isPlayer;
+      const json=JSON.stringify(copy);
+      if(onlineLastWorldSent.countries[c.name]!==json){changedCountries.push(copy);onlineLastWorldSent.countries[c.name]=json;}
+    });
+    const changedBuildings={};
+    Object.entries(state.buildings||{}).forEach(([name,list])=>{
+      const json=JSON.stringify(list||[]);
+      if(onlineLastWorldSent.buildings[name]!==json){changedBuildings[name]=list||[];onlineLastWorldSent.buildings[name]=json;}
+    });
+    if(changedCountries.length||Object.keys(changedBuildings).length){
+      onlineSocket.emit('world-sync',{roomId:onlineRoomId,countries:changedCountries,buildings:changedBuildings});
+    }
+  },500);
+}
+
+function onlineRenderRoom(d){
+  if(!d)return;onlineRoster=d.players||[];onlineIsHost=!!d.isHost;
+  const list=document.getElementById('online-player-list');
+  if(list)list.innerHTML=onlineRoster.map((x,i)=>`${i+1}. ${escapeOnlineText(x.name||'بازیکن')} | ${escapeOnlineText(x.country||'بدون کشور')} | ${x.ready?'✅ آماده':'⌛ منتظر'}`).join('<br>');
+  const ready=document.getElementById('online-ready-btn'),start=document.getElementById('online-start-btn');
+  if(ready)ready.style.display=onlineRoomId?'block':'none';
+  if(start)start.style.display=onlineRoomId&&onlineIsHost?'block':'none';
+  if(d.roomId){onlineRoomId=d.roomId;onlineStatus('کد اتاق: '+d.roomId+' | بازیکنان: '+onlineRoster.length+'/3');}
+}
+function escapeOnlineText(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function onlineCreateRoom(){const socket=onlineConnect();if(!socket)return;const country=document.getElementById('startCountry').value;socket.emit('create-room',{country,name:'بازیکن میزبان'});}
+function onlineJoinRoom(){const socket=onlineConnect();if(!socket)return;const roomId=(document.getElementById('online-room-code').value||'').trim().toUpperCase();const country=document.getElementById('startCountry').value;if(!roomId){onlineStatus('کد اتاق را وارد کن.');return;}socket.emit('join-room',{roomId,country,name:'بازیکن'});}
+function onlineToggleReady(){if(!onlineSocket||!onlineRoomId)return;const country=document.getElementById('startCountry').value;onlineReady=!onlineReady;onlineSocket.emit('set-ready',{roomId:onlineRoomId,country,ready:onlineReady});document.getElementById('online-ready-btn').textContent=onlineReady?'لغو آمادگی':'آماده‌ام';}
+function onlineStartGame(){if(!onlineSocket||!onlineRoomId)return;onlineSocket.emit('start-game',{roomId:onlineRoomId,difficulty:document.getElementById('difficulty').value});}
+
+async function startGame(){
+  if(gameStarting) return;
+  gameStarting=true;
+  const startButton=document.getElementById('single-player-start');
+  if(startButton){startButton.disabled=true;startButton.textContent='⏳ در حال آماده‌سازی نقشه...';}
+  playSound('click');
+  try{
+    await loadWorldCountries();
+    const countrySelect=document.getElementById('startCountry');
+    if(!countrySelect.options.length){
+      countrySelect.innerHTML='';
+      [...COUNTRIES_BASE].sort((a,b)=>a.eng.localeCompare(b.eng,'en',{sensitivity:'base'})).forEach(c=>{
+        const option=document.createElement('option');option.value=c.name;option.textContent=c.name;countrySelect.appendChild(option);
+      });
+    }
+    if(!countrySelect.value && countrySelect.options.length) countrySelect.value='Iran';
+  }catch(error){
+    console.error('World Conquest map initialization failed:',error);
+    showToast('نقشه جهان بارگذاری نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.');
+    gameStarting=false;
+    if(startButton){startButton.disabled=false;startButton.textContent='▶ شروع بازی تک‌نفره';}
+    return;
+  }
+  const selectedCountry = document.getElementById('startCountry').value;
+  if(!selectedCountry){
+    showToast('ابتدا یک کشور برای شروع انتخاب کن.');
+    gameStarting=false;
+    if(startButton){startButton.disabled=false;startButton.textContent='▶ شروع بازی تک‌نفره';}
+    return;
+  }
+  difficulty = document.getElementById('difficulty').value;
+  document.getElementById('setup-modal').style.display='none';
+  document.getElementById('victory-modal').style.display='none';
+
+  state = freshState(selectedCountry);
+  state.armyMissions=[];
+  buildingCacheTime=0;
+  initBuildings();
+  svg=d3.select('#map-svg');
+  svg.selectAll('*').remove();
+  g=svg.append('g');
+
+  // ترسیم مرز و شکل واقعی تمام کشورها از داده جغرافیایی جهان
+  const FAMOUS_LABELS=new Set(['United States of America','Canada','Mexico','Brazil','Argentina','Colombia','Venezuela','Peru','Chile','Russia','China','India','Australia','Iran','Turkey','Saudi Arabia','Egypt','South Africa','Nigeria','Algeria','Libya','Sudan','Ethiopia','Democratic Republic of the Congo','France','Germany','United Kingdom','Italy','Spain','Ukraine','Poland','Japan','South Korea','North Korea','Indonesia','Pakistan','Afghanistan','Kazakhstan','Mongolia','Israel','Iraq','Thailand','Vietnam','Myanmar','Syria','Greenland','Norway','Sweden','Finland','Morocco','Kenya','Tanzania','Angola','Philippines','Malaysia','Bangladesh','Uzbekistan','Turkmenistan']);
+  const featureByName=new Map(WORLD_FEATURES.map(f=>[f.properties.name,f]));
+  COUNTRIES_BASE.forEach(c=>{
+    const feature=featureByName.get(c.eng);
+    if(!feature) return;
+    const path=g.append('path')
+      .datum(feature)
+      .attr('d',WORLD_PATH)
+      .attr('class','country')
+      .attr('id','country-shape-'+c.featureIndex)
+      .attr('fill',COUNTRY_COLORS[c.eng])
+      .attr('fill-opacity',1)
+      .attr('stroke','#172638')
+      .attr('stroke-width',1.1)
+      .attr('stroke-linejoin','round')
+      .attr('vector-effect','non-scaling-stroke')
+      .attr('pointer-events','all')
+      .on('click',(event)=>{ radTap.x=event.clientX; radTap.y=event.clientY; const [px,py]=d3.pointer(event,g.node()); hoverX=px; hoverY=py; if(!placementMode && !strikeMode && trySelectBuildingAt(px,py)) return; hideBuildingMiniPanel(); handleMapClick(c.name); });
+
+    const sc=state.countries.find(x=>x.name===c.name);
+    const coords=COUNTRY_COORDS[c.eng] || WORLD_PROJECTION(d3.geoCentroid(feature));
+    sc.x=coords[0]; sc.y=coords[1]; sc.mapIndex=c.featureIndex;
+
+    // نام مالک روی محدوده کشور؛ بعد از فتح، نام کشور فاتح نمایش داده می‌شود
+    const area=Math.abs(WORLD_PATH.area(feature));
+    if(area>35){
+      g.append('text').attr('class',(area>300||FAMOUS_LABELS.has(c.eng))?null:'minor-label')
+        .attr('x',coords[0]).attr('y',coords[1]+3)
+        .attr('text-anchor','middle').attr('fill','#f4f8ff')
+        .attr('font-size',((area>700?3.2:area>180?2.8:2.4)*(c.name.length>9?Math.max(.6,9/c.name.length):1)).toFixed(2)+'px').attr('font-weight','600')
+        .attr('font-family','Arial, Segoe UI, sans-serif').attr('letter-spacing','0.05px')
+        .attr('paint-order','stroke').attr('stroke','#071522').attr('stroke-width','0.9px')
+        .attr('stroke-linejoin','round').attr('pointer-events','none')
+        .attr('id','label-'+c.featureIndex).text(c.name);
+    }
+  });
+
+  // زوم با چرخ موس و جابه‌جایی نقشه با نگه داشتن دکمه چپ و کشیدن موس.
+  zoomBehavior=d3.zoom().scaleExtent([1,8]).filter((event)=>{ if(event.type==='wheel') return false; if(event.type==='mousedown') return event.button===0; if(event.type==='touchstart') return true; return false; }).on('zoom',(event)=>{ svg.classed('zoomed-in',event.transform.k>=2.6);
+    currentTransform=event.transform;
+    g.attr('transform',event.transform);
+  });
+  svg.call(zoomBehavior).on('wheel.zoom',null).on('dblclick.zoom',null);
+  const updateZoomExtent=()=>{const sv=document.getElementById('map-svg'),ma=document.getElementById('mapArea'),r=sv.getBoundingClientRect(),m=ma.getBoundingClientRect();if(!r.width||!r.height||!m.width)return;const cl=(v,a,b)=>Math.max(a,Math.min(b,v));zoomBehavior.extent([[cl((m.left-r.left)/r.width*1400,0,1400),cl((m.top-r.top)/r.height*700,0,700)],[cl((m.right-r.left)/r.width*1400,0,1400),cl((m.bottom-r.top)/r.height*700,0,700)]]).translateExtent([[0,0],[1400,700]]);};
+  updateZoomExtent();window.addEventListener('resize',updateZoomExtent);
+  svg.on('wheel',function(event){
+    event.preventDefault();
+    const nextK=Math.max(1,Math.min(8,currentTransform.k*(event.deltaY<0?1.12:1/1.12)));
+    const t=d3.zoomIdentity.translate(700*(1-nextK),350*(1-nextK)).scale(nextK);
+    svg.call(zoomBehavior.transform,t);
+  },{passive:false});
+
+  document.getElementById('map-svg').addEventListener('mousemove',(e)=>{
+    if(placementMode||strikeMode){
+      const rect=document.getElementById('map-svg').getBoundingClientRect();
+      const svgPt=svg.node().createSVGPoint();
+      svgPt.x=e.clientX-rect.left; svgPt.y=e.clientY-rect.top;
+      const transformedPt=svgPt.matrixTransform(g.node().getCTM().inverse());
+      hoverX=transformedPt.x; hoverY=transformedPt.y;
+    }
+  });
+  svg.on('click',(event)=>{
+    if(strikeMode){const [mx,my]=d3.pointer(event,g.node());if(strikeMode==='missileTarget'||strikeMode==='nukeTarget')executeMissileTargetPick(mx,my,event.target);else executeStrike(mx,my);}
+  });
+
+  showToast(`🎮 بازی شروع شد! شما ${selectedCountry} هستید. ${state.countries.length} کشور در نقشه وجود دارد.`);
+  updateUI(); renderDiplomacy(); updateMapColors();
+  if(!window.gameLoopStarted){window.gameLoopStarted=true;loop();}
+  startLiveSystems();
+  gameStarting=false;
+  if(startButton){startButton.disabled=false;startButton.textContent='▶ شروع بازی تک‌نفره';}
+}
+function freshState(playerName){
+  return{
+    money:300,army:100,oil:50,missiles:3,nukes:0,jets:1,
+    playerCountry: playerName,
+    countries:COUNTRIES_BASE.map(c=>({
+      ...c, owner: c.name, army: Math.floor(c.power*1.2), money: Math.floor(100+c.power*8),
+      isPlayer: c.name === playerName,
+      atWar:false, ally:false, peace:false,
+      missiles:0, damage:0, x:0, y:0, mapIndex:c.featureIndex, hasCoast:c.hasCoast, battlePending:false
+    })),
+    buildings:{},
+    selected:null,
+    tradeShips:[], planes:[], jets:[], projectiles:[], armyMissions:[], fighters:0, commercialPlanes:0, commercialShips:0, explosions:[], nukeFx:[], battles:[]
+  };
+}
+
+function initBuildings(){ state.countries.forEach(c=>{ if(!state.buildings[c.name]) state.buildings[c.name] = []; }); }
+
+function handleMapClick(countryName) {
+  if(strikeMode) return;
+
+  if(placementMode) {
+    const c = state.countries.find(x=>x.name === countryName);
+    if(c && c.isPlayer) { placeBuilding(countryName, hoverX, hoverY); }
+    else { showToast('❌ فقط در کشورهای خودت می‌تونی بسازی!'); cancelPlacement(); }
+  } else { selectCountry(countryName,true); }
+}
+
+function startPlacement(type) {
+  playSound('click');
+  const cost = BUILD_COSTS[type];
+  if(state.money < cost) { showToast('پول کافی نداری!'); return; }
+  
+  const selectedC = state.countries.find(x=>x.name === state.selected);
+  if(!selectedC || !selectedC.isPlayer) { showToast('فقط در کشورهای خودت!'); return; }
+  if(selectedC.radioactiveUntil>Date.now()){showToast('☢️ این منطقه هنوز آلوده است و امکان ورود یا ساخت‌وساز ندارد.');return;}
+
+  // بررسی دسترسی به آب برای بندر
+  if(type === 'port') {
+    const coastal = selectedC.hasCoast===true || (selectedC.hasCoast!==false && COASTAL_COUNTRIES.includes(selectedC.eng));
+    if(!coastal) {
+      showToast(`❌ ${selectedC.name} به دریا دسترسی ندارد؛ بندر فقط در ساحل ساخته می‌شود.`);
+      return;
+    }
+    // نقطه بندر باید در نوار پیرامونی کشور باشد، نه در مرکز خشکی.
+    const edgeDistance=Math.hypot((hoverX||selectedC.x)-selectedC.x,(hoverY||selectedC.y)-selectedC.y);
+    if(edgeDistance<24) {
+      showToast('🚢 بندر را نزدیک لبه ساحلی کشور قرار بده، نه وسط خشکی.');
+      return;
+    }
+  }
+
+  const countryBuildings = state.buildings[state.selected];
+  const count = countryBuildings.filter(b => b.type === type).length;
+  if(count >= 3) { showToast('حداکثر 3 عدد از این ساختمان!'); return; }
+
+  placementMode = type;
+  strikeMode = null;
+  document.getElementById('placement-hint').style.display = 'block';
+  document.getElementById('placement-hint').textContent = `👆 برای ساخت در ${state.selected} روی نقشه کلیک کنید`;
+  document.getElementById('map-svg').style.cursor = 'crosshair';
+}
+
+function cancelPlacement() {
+  placementMode = null;
+  strikeMode = null;
+  selectedMissileTarget = null;
+  document.getElementById('placement-hint').style.display = 'none';
+  document.getElementById('map-svg').style.cursor = 'grab';
+}
+
+function placeBuilding(countryName, x, y) {
+  playSound('build');
+  const type = placementMode;
+  const cost = BUILD_COSTS[type];
+  const time = BUILD_TIMES[type];
+  
+  state.money -= cost;
+  // ساختمان با زمان ساخت 0 و در حال ساخت ذخیره میشه
+  buildingCacheTime=0;
+  state.buildings[countryName].push({ 
+    type: type, x: x, y: y, 
+    timeLeft: time, totalTime: time, // ثانیه
+    isBuilding: true 
+  });
+  
+  showToast(`🏗 ساخت شروع شد! (${time} ثانیه)`);
+  
+  cancelPlacement();
+  updateUI();
+  selectCountry(countryName);
+}
+
+function findLaunchBase(type){
+  if(!state||!state.buildings)return null;
+  // پایگاه ممکن است در هر قلمرو تحت مالکیت بازیکن ساخته شده باشد، نه فقط کشور اصلی.
+  for(const country of (state.countries||[])){
+    if(!country.isPlayer)continue;
+    const list=state.buildings[country.name]||[];
+    const base=list.find(b=>b.type===type&&!b.isBuilding);
+    if(base)return base;
+  }
+  return null;
+}
+function launchProjectile(base,x,y,type,target=null){state.projectiles=state.projectiles||[];state.projectiles.push({x1:base.x,y1:base.y,x2:x,y2:y,progress:0,type,...(target||{})});playSound('launch');}
+function destroyBuildingsNear(x,y,r){let n=0;Object.keys(state.buildings).forEach(k=>{const list=state.buildings[k],keep=list.filter(b=>Math.hypot(b.x-x,b.y-y)>r);n+=list.length-keep.length;state.buildings[k]=keep;});if(n){buildingCacheTime=0;showToast('💥 '+n+' ساختمان نابود شد!');}return n;}
+function updateProjectiles(){
+  if(!state.projectiles)return;
+  state.projectiles.forEach(p=>{
+    p.progress=Math.min(1,p.progress+(p.type==='nuke'?.012:.022));
+    if(p.progress>=1&&!p.done){
+      p.done=true;
+      const target=p.tc?state.countries.find(c=>c.name===p.tc):getCountryAt(p.x2,p.y2);
+      if(p.type==='nuke'){
+        spawnNuke(p.x2,p.y2);
+        if(target){
+          // اثر بازی: تمام ساختمان‌های همان کشور از بین می‌روند و کشور موقتاً منطقه ممنوعه می‌شود.
+          const list=state.buildings[target.name]||[];
+          const lost=list.length; state.buildings[target.name]=[]; buildingCacheTime=0;
+          target.radioactiveUntil=Date.now()+90000;
+          target.army=0; target.damage=Math.min(100,(target.damage||0)+75);
+          showToast(`☢️ ${target.name}: ${lost} ساختمان نابود شد؛ منطقه تا ۹۰ ثانیه آلوده است.`);
+        }
+      }else{
+        spawnExplosion(p.x2,p.y2,p.tc?60:90);
+        const list=p.tc?(state.buildings[p.tc]||[]):[],bi=p.tc?list.findIndex(b=>b.x===p.bx&&b.y===p.by):-1;
+        if(bi>=0){list.splice(bi,1);buildingCacheTime=0;showToast('🎯 ساختمان هدف نابود شد!');if(target&&!target.isPlayer)target.army=Math.max(0,target.army-40);}
+        else if(target&&!target.isPlayer)target.army=Math.max(0,target.army-150);
+      }
+      playSound(p.type==='nuke'?'nuke':'explosion');updateUI();
+    }
+  });
+  state.projectiles=state.projectiles.filter(p=>p.progress<1||!p.done);
+}
+function drawProjectiles(){
+  (state.projectiles||[]).forEach(p=>{
+    const t=p.progress,nuke=p.type==='nuke',TAU=Math.PI*2,x=p.x1+(p.x2-p.x1)*t,y=p.y1+(p.y2-p.y1)*t-58*Math.sin(Math.PI*t);
+    const angle=Math.atan2(p.y2-p.y1-58*Math.PI*Math.cos(Math.PI*t)/(Math.max(1,Math.hypot(p.x2-p.x1,p.y2-p.y1))),p.x2-p.x1);
+    p.trail=p.trail||[];const lt=p.trail[p.trail.length-1];
+    if(!p.done&&(!lt||Math.hypot(lt.x-x,lt.y-y)>2.2)){p.trail.push({x,y});if(p.trail.length>28)p.trail.shift();}
+    else if(p.done&&p.trail.length)p.trail.shift();
+    p.trail.forEach((q,i)=>{const k=(i+1)/p.trail.length;ctx.globalAlpha=.55*k;ctx.fillStyle=nuke?'#d9d2c2':'#cdd5db';ctx.beginPath();ctx.arc(q.x,q.y,(nuke?3.4:2.3)*(.4+k),0,TAU);ctx.fill();});
+    ctx.globalAlpha=1;
+    if(p.done)return;
+    ctx.save();ctx.translate(x,y);ctx.rotate(angle);const sc=nuke?1.4:1;ctx.scale(sc,sc);
+    const f=6+Math.random()*3,fg=ctx.createLinearGradient(-10-f,0,-10,0);fg.addColorStop(0,'rgba(255,90,20,0)');fg.addColorStop(.6,'#ff9a3c');fg.addColorStop(1,'#fff6c8');
+    ctx.fillStyle=fg;ctx.beginPath();ctx.moveTo(-10,-2.2);ctx.lineTo(-10-f,0);ctx.lineTo(-10,2.2);ctx.closePath();ctx.fill();
+    ctx.fillStyle=nuke?'#4f535b':'#8b2f2a';
+    [-1,1].forEach(k=>{ctx.beginPath();ctx.moveTo(-3,k*2.6);ctx.lineTo(-11,k*7.5);ctx.lineTo(-10,k*2.4);ctx.closePath();ctx.fill();});
+    const bg=ctx.createLinearGradient(0,-3,0,3);bg.addColorStop(0,'#ffffff');bg.addColorStop(.5,nuke?'#b9bec6':'#d6dce2');bg.addColorStop(1,'#7c8791');
+    ctx.fillStyle=bg;ctx.beginPath();ctx.moveTo(-10,-2.8);ctx.lineTo(6,-2.8);ctx.lineTo(6,2.8);ctx.lineTo(-10,2.8);ctx.closePath();ctx.fill();
+    ctx.fillStyle=nuke?'#e0b030':'#c23b30';ctx.beginPath();ctx.moveTo(6,-2.8);ctx.quadraticCurveTo(13,-1.8,16,0);ctx.quadraticCurveTo(13,1.8,6,2.8);ctx.closePath();ctx.fill();
+    ctx.fillStyle=nuke?'#e0b030':'#2d3a45';ctx.fillRect(-4,-2.8,2.4,5.6);
+    ctx.restore();
+  });
+}
+
+function selectMissileTarget(){
+  if(!activeBuildingRef||activeBuildingRef.building.type!=='missile')return;
+  const base=activeBuildingRef.building;
+  if(base.isBuilding){showToast('پایگاه موشکی هنوز آماده نیست.');return;}
+  if(state.missiles<1){showToast('موشک نداری!');return;}
+  if(state.money<50){showToast('هزینه شلیک موشک ۵۰💰 است!');return;}
+  selectedMissileTarget=null;strikeMode='missileTarget';placementMode=null;
+  document.getElementById('placement-hint').style.display='block';
+  document.getElementById('placement-hint').textContent='🎯 روی کشور یا ساختمان دشمن روی نقشه بزن تا موشک خودکار شلیک شود.';
+  document.getElementById('map-svg').style.cursor='crosshair';
+  showToast('هدف موشک را روی نقشه انتخاب کن.');
+}
+function selectNukeTarget(){
+  if(!activeBuildingRef||activeBuildingRef.building.type!=='nuke')return;
+  const base=activeBuildingRef.building;
+  if(base.isBuilding){showToast('پایگاه اتمی هنوز آماده نیست.');return;}
+  if(state.nukes<1){showToast('بمب اتم نداری!');return;}
+  if(state.money<300){showToast('هزینه شلیک بمب اتم ۳۰۰💰 است!');return;}
+  selectedMissileTarget=null;strikeMode='nukeTarget';placementMode=null;
+  const hint=document.getElementById('placement-hint');hint.style.display='block';hint.textContent='☢️ روی کشور یا ساختمان دشمن بزن تا بمب اتم خودکار شلیک شود.';
+  document.getElementById('map-svg').style.cursor='crosshair';showToast('هدف بمب اتم را روی نقشه انتخاب کن.');
+}
+function executeMissileTargetPick(x,y,clickedNode){
+  if(strikeMode!=='missileTarget'&&strikeMode!=='nukeTarget')return;
+  let nearest=null,dist=Infinity;
+  for(const [country,list] of Object.entries(state.buildings||{}))for(const b of list){
+    const d=Math.hypot(b.x-x,b.y-y);if(d<dist){dist=d;nearest={country,b};}
+  }
+  const hitRadius=Math.max(14,24/Math.max(.7,currentTransform.k));
+  const shapeId=clickedNode?.id||'';
+  const mapIndex=shapeId.startsWith('country-shape-')?Number(shapeId.slice('country-shape-'.length)):null;
+  const country=(mapIndex!==null?state.countries.find(c=>c.mapIndex===mapIndex):null)||getCountryAt(x,y);
+  const isNuke=strikeMode==='nukeTarget';
+  selectedMissileTarget={x,y,country:country?.name||null,building:nearest&&dist<=hitRadius?{country:nearest.country,x:nearest.b.x,y:nearest.b.y}:null};
+  const targetLabel=selectedMissileTarget.building?'ساختمان':(country?country.name:'نقطه انتخاب‌شده');
+  strikeMode=null;document.getElementById('placement-hint').style.display='none';document.getElementById('map-svg').style.cursor='grab';
+  showToast('🎯 هدف '+targetLabel+' انتخاب شد؛ '+(isNuke?'☢️ بمب اتم':'🚀 موشک')+' خودکار شلیک می‌شود.');
+  if(isNuke)fireSelectedNuke();else fireSelectedMissile();
+}
+function fireSelectedMissile(){
+  if(!activeBuildingRef||activeBuildingRef.building.type!=='missile')return;
+  const base=activeBuildingRef.building;
+  if(base.isBuilding){showToast('پایگاه موشکی هنوز آماده نیست.');return;}
+  if(!selectedMissileTarget){showToast('اول با دکمه هدف‌گیری، هدف را روی نقشه انتخاب کن.');return;}
+  if(state.missiles<1||state.money<50){showToast('موشک یا پول کافی نداری!');return;}
+  const t=selectedMissileTarget;state.money-=50;state.missiles--;
+  const meta={tc:t.building?.country||t.country||null,bx:t.building?.x,by:t.building?.y};
+  launchProjectile(base,t.x,t.y,'missile',meta);selectedMissileTarget=null;
+  showToast('🚀 موشک به هدف انتخاب‌شده شلیک شد!');updateUI();
+  if(activeBuildingRef)showBuildingMiniPanel(activeBuildingRef.country,base);
+}
+
+
+function fireSelectedNuke(){
+  if(!activeBuildingRef||activeBuildingRef.building.type!=='nuke')return;
+  const base=activeBuildingRef.building;
+  if(base.isBuilding){showToast('پایگاه اتمی هنوز آماده نیست.');return;}
+  if(!selectedMissileTarget){showToast('اول هدف را روی نقشه انتخاب کن.');return;}
+  if(state.nukes<1||state.money<300){showToast('بمب اتم یا پول کافی نداری!');return;}
+  const t=selectedMissileTarget;state.money-=300;state.nukes--;
+  const meta={tc:t.building?.country||t.country||null,bx:t.building?.x,by:t.building?.y};
+  launchProjectile(base,t.x,t.y,'nuke',meta);selectedMissileTarget=null;
+  showToast('☢️ بمب اتم به هدف انتخاب‌شده شلیک شد!');updateUI();
+  if(activeBuildingRef)showBuildingMiniPanel(activeBuildingRef.country,base);
+}
+
+function prepareMissileStrike() {
+  if(!findLaunchBase('missile')){showToast('برای شلیک، ابتدا پایگاه موشکی بساز!');return;}
+  if(state.missiles < 1) { showToast('موشک نداری!'); return; }
+  if(state.money < 50) { showToast('هزینه شلیک موشک ۵۰💰 است!'); return; }
+  
+  strikeMode = 'missile';
+  placementMode = null;
+  document.getElementById('placement-hint').style.display = 'block';
+  document.getElementById('placement-hint').textContent = `🎯 روی هر نقطه از نقشه کلیک کنید تا موشک شلیک شود (هزینه: 50💰)`;
+  document.getElementById('map-svg').style.cursor = 'crosshair';
+}
+
+function prepareNukeStrike() {
+  if(!findLaunchBase('nuke')){showToast('برای شلیک اتمی، ابتدا پایگاه اتمی بساز!');return;}
+  if(state.nukes < 1) { showToast('بمب اتم نداری!'); return; }
+  if(state.money < 300) { showToast('هزینه شلیک بمب اتم ۳۰۰💰 است!'); return; }
+  
+  strikeMode = 'nuke';
+  placementMode = null;
+  document.getElementById('placement-hint').style.display = 'block';
+  document.getElementById('placement-hint').textContent = `☢️ روی هر نقطه از نقشه کلیک کنید تا بمب اتم پرتاب شود (هزینه: 300💰)`;
+  document.getElementById('map-svg').style.cursor = 'crosshair';
+}
+
+function executeStrike(x, y) {
+  const baseType=strikeMode==='nuke'?'nuke':'missile'; const base=findLaunchBase(baseType);
+  if(!base){showToast(strikeMode==='nuke'?'پایگاه اتمی نداری!':'پایگاه موشکی نداری!');cancelPlacement();return;}
+  if(strikeMode === 'missile') {
+    state.money -= 50;
+    state.missiles -= 1;
+    launchProjectile(base,x,y,'missile'); showToast('🚀 موشک شلیک شد! (-50💰)');
+  } 
+  else if(strikeMode === 'nuke') {
+    state.money -= 300;
+    state.nukes -= 1;
+    launchProjectile(base,x,y,'nuke'); showToast('☢️ پرتاب انجام شد! (-300💰)');
+  }
+  
+  cancelPlacement();
+  updateUI();
+}
+
+function getCountryAt(x, y) {
+  for (const c of state.countries) {
+    const dx=c.x-x, dy=c.y-y;
+    if (dx*dx+dy*dy < 1600) return c;
+  }
+  return null;
+}
+
+function startLiveSystems() {
+  if(economyTimer) clearInterval(economyTimer);
+  if(aiTimer) clearInterval(aiTimer);
+  if(autoTradeTimer) clearInterval(autoTradeTimer);
+  if(constructionTimer) clearInterval(constructionTimer);
+
+  // تایمر ساخت و ساز (هر ثانیه)
+  if(!onlineMode || onlineIsHost) constructionTimer = setInterval(() => {
+    if(!state) return;
+    let changed = false;
+    Object.keys(state.buildings).forEach(cName => {
+      state.buildings[cName].forEach(b => {
+        if(b.isBuilding) {
+          b.timeLeft -= 1;
+          if(b.timeLeft <= 0) {
+             b.isBuilding = false; buildingCacheTime=0;
+             if(cName===state.playerCountry){ showToast(`✅ ساخت ${b.type} در ${cName} تمام شد!`); playSound('cash'); }
+             changed = true;
+          }
+        }
+      });
+    });
+    if(changed && state.selected) selectCountry(state.selected);
+  }, 1000);
+
+  economyTimer = setInterval(() => {
+    if(!state || document.getElementById('victory-modal').style.display === 'flex') return;
+    let income = 0, oilIncome = 0, armyGrowth = 0;
+    state.countries.forEach(c => {
+      if(!c.isPlayer) return;
+      const bList = state.buildings[c.name];
+      // فقط ساختمان‌های کامل شده درآمد دارند
+      const bBarracks = bList.filter(b=>b.type==='barracks' && !b.isBuilding).reduce((n,b)=>n+(1+.5*((b.level||1)-1)),0);
+      const bArmy = bList.filter(b=>b.type==='army' && !b.isBuilding).length;
+      income += Math.floor(c.pop * 0.1);
+      oilIncome += Math.floor(c.oil * 0.02);
+      armyGrowth += Math.floor(bBarracks * 2 + bArmy * 4);
+    });
+    state.money += income; state.oil += oilIncome; state.army += armyGrowth;
+    state.money = Math.max(0, state.money - Math.floor(state.army * 0.01));
+    updateUI();
+  }, 5000);
+
+  let tradeTick=0;
+  if(!onlineMode || onlineIsHost) autoTradeTimer = setInterval(() => {
+    if(!state || document.getElementById('victory-modal').style.display === 'flex') return;
+    tradeTick++;
+    // خروج کشتی از بندر: هر بندر هر ~۲۰ ثانیه یک کشتی می‌فرستد؛ با ارتقای بندر این زمان کمتر می‌شود.
+    state.countries.forEach(c => {
+      const lv=portLevel(c); if(!lv) return;
+      if(typeof c.shipCd!=='number') c.shipCd=Math.random()*shipInterval(lv);
+      c.shipCd-=1;
+      if(c.shipCd>0) return;
+      if(state.tradeShips.length>=(c.isPlayer?30:14)){c.shipCd=3;return;}
+      c.shipCd = sendShip(c.name) ? shipInterval(lv) : 8;
+    });
+    if(tradeTick%8===0){
+      const airports=state.countries.filter(c=>(state.buildings[c.name]||[]).some(b=>b.type==='airport' && !b.isBuilding));
+      if(airports.length > 0 && state.planes.length<14) sendPlane(airports[Math.floor(Math.random()*airports.length)].name);
+    }
+  }, 1000);
+
+  if(!onlineMode || onlineIsHost) aiTimer = setInterval(() => {
+    if(!state || document.getElementById('victory-modal').style.display === 'flex') return;
+    const player=state.countries.find(x=>x.name===state.playerCountry);
+    let aggression=0.07, growthRate=0.12;
+    if(difficulty==='easy'){aggression=0.025;growthRate=0.07;}
+    if(difficulty==='hard'){aggression=0.19;growthRate=0.22;}
+
+    state.countries.forEach(c=>{
+      if(c.isPlayer || (onlineMode && onlineRoster.some(p=>p.country===c.name)) || (c.owner && c.owner!==c.name)) return;
+      if(typeof c.money!=='number') c.money=100+c.power*8;
+      // اقتصاد مستقل: کشورهای هوش مصنوعی از جمعیت درآمد می‌گیرند و برای زیرساخت هزینه می‌کنند.
+      c.money += Math.max(2,Math.floor((c.pop||30)*0.035));
+      c.army += Math.floor(c.power*growthRate)+1;
+      if(!state.buildings[c.name])state.buildings[c.name]=[];
+      const atWar=!!c.atWar;
+      // ساخت تدریجی: هر کشور فقط یک ساختمان در هر نوبت و با فاصله‌ی زمانی می‌سازد، آن هم فقط اگر پولش را داشته باشد.
+      if(typeof c.buildWait!=='number') c.buildWait=10+Math.floor(Math.random()*41); // شروع با تأخیر تصادفی تا همه یکجا نسازند
+      if(c.buildWait>0){ c.buildWait--; }
+      else{
+        const aiList=atWar?['defense','barracks','army','jet','missile','airport','port','nuke']:['barracks','army','airport','port','defense','jet','missile','nuke'];
+        const canCoast=!(c.hasCoast===false || (!c.hasCoast && !COASTAL_COUNTRIES.includes(c.eng)));
+        const type=aiList.find(t=>{
+          if(t==='port' && !canCoast) return false;
+          if(c.money<BUILD_COSTS[t]) return false;
+          return state.buildings[c.name].filter(b=>b.type===t).length<3;
+        });
+        if(type){
+          c.money-=BUILD_COSTS[type];
+          buildingCacheTime=0;
+          state.buildings[c.name].push({type:type,x:c.x+(Math.random()*14-7),y:c.y+(Math.random()*14-7),timeLeft:BUILD_TIMES[type],totalTime:BUILD_TIMES[type],isBuilding:true,aiBuilt:true});
+          c.buildWait=(atWar?8:15)+Math.floor(Math.random()*(atWar?9:16)); // وقفه تا ساخت بعدی
+        }
+      }
+
+      // حمله فقط به همسایه‌ای که از نظر نیرو ضعیف‌تر است؛ از حملات تصادفی و بی‌منطق کم شده.
+      if(Math.random()<aggression){
+        let target=null, weakestArmy=Infinity;
+        const maxDistanceSq=230*230;
+        for(const x of state.countries){
+          if(x===c || x.isPlayer || x.ally || x.owner!==x.name || x.radioactiveUntil>Date.now() || c.army<=x.army*1.45 || !countriesShareLandBorder(c,x)) continue;
+          const dx=x.x-c.x, dy=x.y-c.y, distanceSq=dx*dx+dy*dy;
+          if(distanceSq<maxDistanceSq && x.army<weakestArmy){target=x;weakestArmy=x.army;}
+        }
+        if(target){
+          const committed=Math.floor(c.army*0.32);
+          if(committed>target.army*0.85){
+            c.army=Math.max(0,c.army-Math.floor(committed*0.22));
+            absorbConqueredCountryData(target,c.name);
+            spawnExplosion(target.x,target.y,42);playSound('explosion');
+            showToast(`🌍 ${c.name} با برتری نیرو، ${target.name} را تصرف کرد!`);
+            updateMapColors();
+          }else{
+            target.army=Math.max(0,target.army-Math.floor(committed*0.25));
+            c.army=Math.max(0,c.army-Math.floor(committed*0.18));
+          }
+        }
+      }
+
+      // اگر با بازیکن در جنگ است، فقط با نیروی کافی حمله می‌کند و دفاع کشور بازیکن را می‌سنجد.
+      if(c.atWar && player && Math.random()<aggression && Math.hypot(c.x-player.x,c.y-player.y)<420){
+        const attackPower=Math.floor(c.army*0.24);
+        const playerDefense=Math.floor(state.army*0.42);
+        if(attackPower>playerDefense){
+          const losses=Math.max(1,Math.floor(state.army*0.08));
+          state.army=Math.max(0,state.army-losses);
+          c.army=Math.max(0,c.army-Math.floor(attackPower*0.12));
+          showToast(`💥 ${c.name} حمله کرد؛ ${losses} نیروی زمینی از دست رفت.`);
+          spawnExplosion(player.x,player.y,35);playSound('explosion');
+        }else{
+          c.army=Math.max(0,c.army-Math.floor(attackPower*0.28));
+          showToast(`🛡 حمله ${c.name} با دفاع شما دفع شد.`);
+        }
+        updateUI();
+      }
+    });
+    if(state.selected)selectCountry(state.selected);
+  }, 4000);
+}
+
+function buildingExtraInfo(b){
+  if(b.isBuilding)return '';
+  const lv=b.level||1;
+  if(b.type==='port')return ' | ⏱ خروج کشتی هر '+Math.round(shipInterval(lv))+' ث | مسیر '+Math.round(fleetDurAt('ship',lv))+' ث';
+  if(b.type==='airport')return ' | ⏱ زمان اعزام '+Math.round(fleetDurAt('plane',lv))+' ثانیه';
+  if(b.type==='barracks')return ' | 🪖 +'+(2*(1+.5*(lv-1)))+' نیرو هر ۵ ثانیه';
+  return '';
+}
+const FLEET_BASE={ship:110,plane:100};
+const shipInterval=lv=>20*Math.max(.4,1-.15*(lv-1));
+const portLevel=c=>(state.buildings[c.name]||[]).reduce((m,b)=>(b.type==='port'&&!b.isBuilding)?Math.max(m,b.level||1):m,0);
+const fleetDurAt=(kind,lvl)=>FLEET_BASE[kind]*Math.max(.45,1-.13*(lvl-1));
+function fleetDur(kind,countryName){
+  const type=kind==='ship'?'port':'airport';let lvl=1;
+  state.countries.forEach(c=>{if(countryName?c.name!==countryName:!c.isPlayer)return;(state.buildings[c.name]||[]).forEach(b=>{if(b.type===type&&!b.isBuilding)lvl=Math.max(lvl,b.level||1);});});
+  return fleetDurAt(kind,lvl);
+}
+let lastFrameTime=0,fleetDt=0.05;
+const FRAME_INTERVAL=50; // 20 FPS برای کاهش مصرف پردازنده
+function loop(timestamp=0){
+  if(!document.hidden && state && timestamp-lastFrameTime>=FRAME_INTERVAL){fleetDt=Math.min(.1,(timestamp-lastFrameTime)/1000)||.05;drawCanvas();lastFrameTime=timestamp;}
+  requestAnimationFrame(loop);
+}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)lastFrameTime=0;});
+
+function drawCanvas(){
+  if(!state)return;
+  resizeFxCanvas();
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(canvas.width/1400,0,0,canvas.height/700,0,0);
+  ctx.save();
+  ctx.translate(currentTransform.x, currentTransform.y);
+  ctx.scale(currentTransform.k, currentTransform.k);
+  
+  // ساختمان‌ها فقط هنگام تغییر دوباره رسم می‌شوند؛ جزئیات اصلی بدون فیلتر محوکننده حفظ می‌شوند.
+  if(!buildingCacheTime){
+    buildingCacheCtx.setTransform(1,0,0,1,0,0);
+    buildingCacheCtx.clearRect(0,0,buildingCache.width,buildingCache.height);
+    buildingCacheCtx.setTransform(BUILDING_RENDER_SCALE,0,0,BUILDING_RENDER_SCALE,0,0);
+    Object.values(state.buildings).forEach(list=>list.forEach(b=>
+      draw3DBuilding(b.x,b.y,b.type,b.isBuilding,b.timeLeft,b.totalTime||BUILD_TIMES[b.type]||20,buildingCacheCtx)
+    ));
+    buildingCacheTime=1;
+  }
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(buildingCache,0,0,buildingCache.width,buildingCache.height,0,0,1400,700);
+  ctx.imageSmoothingEnabled=true;
+  drawStationedFleet();
+  updateArmyMissions();
+
+  if(placementMode) { ctx.globalAlpha = 0.8; draw3DBuilding(hoverX, hoverY, placementMode, false, 0); ctx.globalAlpha = 1.0; }
+  if(strikeMode) { 
+    ctx.globalAlpha = 0.6; 
+    ctx.beginPath(); ctx.arc(hoverX, hoverY, 30, 0, Math.PI*2); 
+    ctx.fillStyle = strikeMode==='nuke' ? 'rgba(255,0,0,0.5)' : 'rgba(255,150,0,0.5)'; 
+    ctx.fill(); 
+    ctx.globalAlpha = 1.0; 
+  }
+  
+  // نشانگر بصری منطقه آلوده تا پایان زمان رادیواکتیویته
+  state.countries.forEach(c=>{if(c.radioactiveUntil>Date.now()){const remain=Math.ceil((c.radioactiveUntil-Date.now())/1000);ctx.save();ctx.globalAlpha=.22+.08*Math.sin(Date.now()/250);ctx.fillStyle='#9bd34b';ctx.beginPath();ctx.arc(c.x,c.y,34,0,Math.PI*2);ctx.fill();ctx.globalAlpha=.95;ctx.fillStyle='#efffb0';ctx.font='bold 11px Arial';ctx.textAlign='center';ctx.fillText('☢ '+remain+'s',c.x,c.y-39);ctx.restore();}});
+  state.tradeShips.forEach(drawShip); state.planes.forEach(drawPlane); drawProjectiles();
+  state.jets.forEach(drawJet); state.explosions.forEach(drawExplosion);
+  state.nukeFx.forEach(drawNuke);
+  ctx.restore();
+  updateShips();updatePlanes();updateJets();updateExplosions();updateNukes();updateProjectiles();
+}
+
+let SEA_ROUTE_GRID=null;
+const SEA_GRID_STEP=8;
+function buildSeaRouteGrid(){
+  if(SEA_ROUTE_GRID)return SEA_ROUTE_GRID;
+  const cols=Math.ceil(1400/SEA_GRID_STEP),rows=Math.ceil(700/SEA_GRID_STEP),water=new Uint8Array(cols*rows);
+  for(let gy=0;gy<rows;gy++)for(let gx=0;gx<cols;gx++){
+    const px=gx*SEA_GRID_STEP+SEA_GRID_STEP/2,py=gy*SEA_GRID_STEP+SEA_GRID_STEP/2;
+    const ll=WORLD_PROJECTION.invert([px,py]);
+    if(ll&&ll[1]>-82&&ll[1]<85&&!WORLD_FEATURES.some(f=>d3.geoContains(f,ll)))water[gy*cols+gx]=1;
+  }
+  SEA_ROUTE_GRID={cols,rows,water};return SEA_ROUTE_GRID;
+}
+function nearestWaterCell(x,y,grid){
+  const gx=Math.max(0,Math.min(grid.cols-1,Math.round(x/SEA_GRID_STEP-.5))),gy=Math.max(0,Math.min(grid.rows-1,Math.round(y/SEA_GRID_STEP-.5)));
+  for(let r=1;r<Math.max(grid.cols,grid.rows);r++){
+    let best=null,bestD=Infinity;
+    for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+      if(Math.max(Math.abs(dx),Math.abs(dy))!==r)continue;
+      const xx=gx+dx,yy=gy+dy;if(xx<0||yy<0||xx>=grid.cols||yy>=grid.rows)continue;
+      const id=yy*grid.cols+xx;if(!grid.water[id])continue;
+      const d=(xx*SEA_GRID_STEP+SEA_GRID_STEP/2-x)**2+(yy*SEA_GRID_STEP+SEA_GRID_STEP/2-y)**2;
+      if(d<bestD){bestD=d;best={x:xx,y:yy,id};}
+    }
+    if(best)return best;
+  }
+  return null;
+}
+function seaRoute(start,end){
+  const grid=buildSeaRouteGrid(),a=nearestWaterCell(start.x,start.y,grid),b=nearestWaterCell(end.x,end.y,grid);
+  if(!a||!b)return [start,end];
+  const n=grid.cols*grid.rows,gScore=new Float64Array(n);gScore.fill(Infinity);
+  const came=new Int32Array(n);came.fill(-1);const closed=new Uint8Array(n);
+  const heap=[];const heuristic=(x,y)=>Math.hypot(x-b.x,y-b.y);
+  const push=(node,score)=>{let i=heap.length;heap.push({node,score});while(i){const p=(i-1)>>1;if(heap[p].score<=score)break;heap[i]=heap[p];i=p;}heap[i]={node,score};};
+  const pop=()=>{const top=heap[0],last=heap.pop();if(heap.length){let i=0;while(true){let l=i*2+1,r=l+1;if(l>=heap.length)break;let c=r<heap.length&&heap[r].score<heap[l].score?r:l;if(heap[c].score>=last.score)break;heap[i]=heap[c];i=c;}heap[i]=last;}return top;};
+  gScore[a.id]=0;push(a.id,heuristic(a.x,a.y));
+  const dirs=[[-1,0],[1,0],[0,-1],[0,1],[-1,-1],[1,-1],[-1,1],[1,1]];let found=false,guard=0;
+  while(heap.length&&guard++<n*2){const cur=pop(),id=cur.node;if(closed[id])continue;if(id===b.id){found=true;break;}closed[id]=1;const x=id%grid.cols,y=Math.floor(id/grid.cols);
+    for(const [dx,dy] of dirs){const xx=x+dx,yy=y+dy;if(xx<0||yy<0||xx>=grid.cols||yy>=grid.rows)continue;const ni=yy*grid.cols+xx;if(!grid.water[ni]||closed[ni])continue;
+      if(dx&&dy&&(!grid.water[y*grid.cols+xx]||!grid.water[yy*grid.cols+x]))continue;
+      const ng=gScore[id]+(dx&&dy?1.4142:1);if(ng<gScore[ni]){gScore[ni]=ng;came[ni]=id;push(ni,ng+heuristic(xx,yy));}
+    }
+  }
+  if(!found)return [start,end];
+  const cells=[];let at=b.id;while(at!==-1){cells.push({x:(at%grid.cols)*SEA_GRID_STEP+SEA_GRID_STEP/2,y:Math.floor(at/grid.cols)*SEA_GRID_STEP+SEA_GRID_STEP/2});if(at===a.id)break;at=came[at];}
+  cells.reverse();return [start,...cells,end];
+}
+function routeLength(points){let d=0;for(let i=1;i<points.length;i++)d+=Math.hypot(points[i].x-points[i-1].x,points[i].y-points[i-1].y);return d;}
+function pointOnRoute(points,distance){for(let i=1;i<points.length;i++){const a=points[i-1],b=points[i],len=Math.hypot(b.x-a.x,b.y-a.y);if(distance<=len||i===points.length-1){const t=len?Math.max(0,Math.min(1,distance/len)):1;return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t};}distance-=len;}return points[points.length-1];}
+function updateArmyMissions(){
+  if(!state||!Array.isArray(state.armyMissions))return;
+  const now=Date.now();
+  state.armyMissions=state.armyMissions.filter(m=>{
+    const elapsed=Math.max(0,now-m.startedAt),progress=Math.min(1,elapsed/m.durationMs),pos=pointOnRoute(m.route||[{x:m.x1,y:m.y1},{x:m.x2,y:m.y2}],(m.routeLength||Math.hypot(m.x2-m.x1,m.y2-m.y1))*progress);
+    const x=pos.x,y=pos.y;
+    ctx.save();ctx.globalAlpha=.22;ctx.strokeStyle='#8de8ff';ctx.lineWidth=1.6;ctx.setLineDash([3,5]);ctx.beginPath();(m.route||[]).forEach((p,i)=>i?ctx.lineTo(p.x,p.y):ctx.moveTo(p.x,p.y));ctx.stroke();ctx.setLineDash([]);
+    ctx.shadowColor='#70e6ff';ctx.shadowBlur=7;ctx.fillStyle='#e8fbff';ctx.beginPath();ctx.arc(x,y,3.3,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
+    const remaining=Math.max(0,Math.ceil((m.durationMs-elapsed)/1000));ctx.fillStyle='#fff';ctx.font='bold 9px Arial';ctx.textAlign='center';ctx.fillText(remaining+'s',x,y-9);ctx.restore();
+    if(now-m.lastToastAt>3000){m.lastToastAt=now;if(state.selected===m.targetName)showToast(`نیروها در مسیر دریایی ${m.targetName}؛ زمان باقی‌مانده: ${remaining} ثانیه`);}
+    if(progress<1)return true;
+    const target=state.countries.find(c=>c.name===m.targetName),player=state.countries.find(c=>c.name===state.playerCountry);
+    if(!target||target.isPlayer||!target.atWar||!player)return false;
+    const attackPower=Math.floor(m.troops*.72),defensePower=Math.floor(target.army*.7),win=attackPower*(Math.random()*.3+.85)>defensePower;
+    const loss=Math.min(target.army,Math.max(1,Math.floor(attackPower*(win?.34:.18))));target.army=Math.max(0,target.army-loss);spawnExplosion(target.x,target.y,win?42:28);playSound('explosion');
+    if(win){showToast(`🏳️ نیروهای اعزامی به ${target.name} رسیدند و دفاع کشور شکست خورد.`);conquerCountry(target,player);}
+    else{showToast(`🛡️ نیروهای اعزامی به ${target.name} رسیدند اما دفاع کشور مقاومت کرد.`);updateUI();if(state.selected)selectCountry(state.selected);}
+    return false;
+  });
+}
+function launchOverseasAttack(targetName){
+  const target=state.countries.find(c=>c.name===targetName),player=state.countries.find(c=>c.name===state.playerCountry);
+  if(!target||!player||target.isPlayer||target.battlePending)return;
+  if(!target.atWar){showToast('برای حمله ابتدا باید اعلام جنگ کنی.');return;}
+  if(countriesShareLandBorder(player,target)){showToast('این کشور همسایه زمینی است؛ از حمله زمینی استفاده کن.');return;}
+  if(state.army<30){showToast('حداقل ۳۰ نیرو برای اعزام لازم است.');return;}
+  const troops=Math.max(30,Math.floor(state.army*.35));if(troops>state.army){showToast('نیروی کافی نداری.');return;}
+  const route=seaRoute(player,target),length=routeLength(route),durationMs=Math.max(25000,Math.min(150000,length*75));
+  state.army-=troops;if(!Array.isArray(state.armyMissions))state.armyMissions=[];
+  state.armyMissions.push({targetName,x1:player.x,y1:player.y,x2:target.x,y2:target.y,route,routeLength:length,troops,startedAt:Date.now(),durationMs,lastToastAt:0});
+  showToast(`🚢 نیروها از مسیر دریا به سمت ${targetName} اعزام شدند؛ زمان رسیدن حدود ${Math.ceil(durationMs/1000)} ثانیه است.`);
+  updateUI();if(state.selected)selectCountry(state.selected);
+}
+
+function drawStationedFleet(){
+  if(!state||!state.buildings)return;
+  const ports=[],airports=[];
+  for(const country of state.countries){
+    if(!country.isPlayer)continue;
+    (state.buildings[country.name]||[]).forEach(b=>{
+      if(b.isBuilding)return;
+      if(b.type==='port')ports.push(b);
+      if(b.type==='airport')airports.push(b);
+    });
+  }
+  let ships=Math.min(6,state.commercialShips||0),planes=Math.min(6,state.commercialPlanes||0);
+  ports.forEach(port=>{for(let i=0;i<Math.min(3,ships);i++){
+    const x=port.x-8+(i%3)*8,y=port.y+12+Math.floor(i/3)*7;
+    ctx.save();ctx.translate(x,y);ctx.scale(.48,.48);
+    ctx.fillStyle='#172c3c';ctx.strokeStyle='#d9edf7';ctx.lineWidth=1;
+    ctx.beginPath();ctx.moveTo(12,0);ctx.lineTo(7,5);ctx.lineTo(-11,4);ctx.lineTo(-14,0);ctx.lineTo(-10,-4);ctx.lineTo(7,-4);ctx.closePath();ctx.fill();ctx.stroke();
+    ctx.fillStyle='#d94b43';ctx.fillRect(-5,-3,10,6);ctx.fillStyle='#f4f7fa';ctx.fillRect(-2,-7,5,4);ctx.restore();
+  }ships=Math.max(0,ships-3);});
+  airports.forEach(airport=>{for(let i=0;i<Math.min(3,planes);i++){
+    const x=airport.x-8+(i%3)*8,y=airport.y+14+Math.floor(i/3)*7;
+    ctx.save();ctx.translate(x,y);ctx.scale(.34,.34);drawF14(ctx);ctx.restore();
+  }planes=Math.max(0,planes-3);});
+}
+
+function draw3DBuilding(x, y, type, isBuilding, timeLeft, totalTime=20, targetCtx=ctx) {
+  const c=targetCtx,base=(BUILDING_STYLES[type]||{color:'#9aa4ad'}).color,dark=shadeColor(base,-35),TAU=Math.PI*2;
+  c.save(); c.translate(x,y); c.scale(0.27,0.27);
+  c.lineJoin='round'; c.lineCap='round'; c.lineWidth=1.2; c.strokeStyle='#0f1c2b';
+  const rect=(a,b,w,h,fill)=>{c.fillStyle=fill;c.fillRect(a,b,w,h);c.strokeRect(a,b,w,h);};
+  const disc=(cx,cy,r,fill)=>{c.fillStyle=fill;c.beginPath();c.arc(cx,cy,r,0,TAU);c.fill();c.stroke();};
+  if(type==='airport'){
+    rect(-22,-6,44,12,'#2c3c4a'); rect(-9,-17,18,8,base); rect(-6,-15,4,3,'#d7ecf7'); rect(2,-15,4,3,'#d7ecf7');
+    c.save(); c.strokeStyle='#fff'; c.lineWidth=1.3; c.setLineDash([3,3]); c.beginPath(); c.moveTo(-18,0); c.lineTo(18,0); c.stroke(); c.restore();
+  } else if(type==='port'){
+    rect(-16,-2,32,7,'#6f8796'); rect(-13,-11,8,8,base); rect(-4,-11,8,8,'#e6b23a'); rect(5,-11,8,8,'#d9533f');
+    c.beginPath(); c.moveTo(14,5); c.lineTo(14,-16); c.lineTo(7,-16); c.stroke();
+  } else if(type==='barracks' || type==='army'){
+    rect(-15,-12,30,16,base); rect(-11,-8,22,8,dark); rect(-4,4,8,5,'#b8b49a');
+    if(type==='army'){c.beginPath();c.moveTo(11,-12);c.lineTo(11,-21);c.stroke();rect(11,-21,7,5,'#f2f2f2');}
+  } else if(type==='defense'){
+    disc(0,-4,13,base); disc(0,-4,7,dark);
+    c.beginPath(); c.moveTo(-13,-4); c.lineTo(13,-4); c.moveTo(0,-17); c.lineTo(0,9); c.stroke();
+  } else if(type==='jet'){
+    rect(-19,-5,38,10,'#2c3c4a'); rect(-17,-17,13,9,base);
+    c.save(); c.strokeStyle='#fff'; c.lineWidth=1.2; c.setLineDash([3,3]); c.beginPath(); c.moveTo(-15,0); c.lineTo(15,0); c.stroke(); c.restore();
+    c.save(); c.translate(7,-10); c.scale(.72,.72); drawF14(c); c.restore();
+  } else if(type==='missile' || type==='nuke'){
+    disc(0,-5,12,'#3a4652'); disc(0,-5,8,'#1f2830');
+    rect(-2.5,-17,5,13,type==='nuke'?base:'#dfe6ec');
+    c.fillStyle=type==='nuke'?'#d9533f':'#c23b30'; c.beginPath(); c.moveTo(-2.5,-17); c.lineTo(0,-22); c.lineTo(2.5,-17); c.closePath(); c.fill(); c.stroke();
+  } else { rect(-9,-12,18,18,base); }
+  // visible construction foundation and scaffold while the building is being built
+  if(isBuilding){
+    c.save(); c.globalAlpha=0.72; c.strokeStyle='#ffd166'; c.lineWidth=1.5; c.setLineDash([3,2]);
+    c.beginPath(); c.ellipse(0,2,14,5,0,0,Math.PI*2); c.stroke(); c.setLineDash([]);
+    c.strokeStyle='rgba(230,240,255,.8)'; c.lineWidth=1; c.beginPath(); c.moveTo(-10,-2); c.lineTo(-8,-18); c.lineTo(8,-18); c.lineTo(10,-2); c.stroke(); c.restore();
+    c.beginPath();c.arc(0,-13,15,-Math.PI/2,Math.PI*1.5);
+    c.strokeStyle='rgba(255,255,255,.25)';c.lineWidth=2;c.stroke();
+    const total=Math.max(1,Number(totalTime)||20);
+    const pct=Math.max(0,Math.min(1,1-(Number(timeLeft)||0)/total));
+    c.beginPath();c.arc(0,-13,15,-Math.PI/2,-Math.PI/2+Math.PI*2*pct);
+    c.strokeStyle='#ffd166';c.lineWidth=2.5;c.stroke();
+    c.font='bold 8px Arial';c.textAlign='center';c.fillStyle='#fff';c.fillText(String(timeLeft)+'s',0,-32);
+  }
+  c.restore();
+}
+
+function shadeColor(color, percent) {
+  let R = parseInt(color.substring(1,3),16);
+  let G = parseInt(color.substring(3,5),16);
+  let B = parseInt(color.substring(5,7),16);
+  R = parseInt(R * (100 + percent) / 100); R = (R<255)?R:255;
+  G = parseInt(G * (100 + percent) / 100); G = (G<255)?G:255;
+  B = parseInt(B * (100 + percent) / 100); B = (B<255)?B:255;
+  let RR = ((R.toString(16).length==1)?"0"+R.toString(16):R.toString(16));
+  let GG = ((G.toString(16).length==1)?"0"+G.toString(16):G.toString(16));
+  let BB = ((B.toString(16).length==1)?"0"+B.toString(16):B.toString(16));
+  return "#"+RR+GG+BB;
+}
+
+function updateOwnerMergedShapes(){
+  if(!g || !WORLD_TOPOLOGY || !WORLD_SOURCE_GEOMS.length || !state)return;
+  let layer=g.select('#owner-merge-layer');
+  if(layer.empty()) layer=g.append('g').attr('id','owner-merge-layer').attr('pointer-events','none');
+  layer.selectAll('*').remove();
+
+  const byOwner=new Map();
+  state.countries.forEach(c=>{
+    const owner=c.owner||c.name;
+    if(!byOwner.has(owner))byOwner.set(owner,[]);
+    byOwner.get(owner).push(c);
+  });
+
+  byOwner.forEach((members,owner)=>{
+    const memberByIndex=new Map(members.map(c=>[c.mapIndex,c]));
+    const seen=new Set();
+    members.forEach(start=>{
+      if(seen.has(start.mapIndex))return;
+      const component=[],queue=[start];seen.add(start.mapIndex);
+      while(queue.length){
+        const current=queue.pop();component.push(current);
+        (WORLD_NEIGHBORS[current.mapIndex]||new Set()).forEach(next=>{
+          const adjacent=memberByIndex.get(next);
+          if(adjacent&&!seen.has(next)){seen.add(next);queue.push(adjacent);}
+        });
+      }
+      // Only redraw connected areas affected by conquest. Unchanged distant homelands
+      // keep their original labels and borders.
+      if(!component.some(c=>(c.owner||c.name)!==c.name))return;
+      const geoms=[];
+      component.forEach(c=>{
+        const source=WORLD_SOURCE_GEOMS[c.mapIndex];
+        if(source)geoms.push(...source);
+      });
+      if(!geoms.length)return;
+      const ownerCountry=state.countries.find(c=>c.name===owner);
+      const color=ownerCountry?(COUNTRY_COLORS[ownerCountry.eng]||stableCountryColor(ownerCountry.eng)):stableCountryColor(owner);
+      try{
+        const merged=topojson.merge(WORLD_TOPOLOGY,geoms);
+        const feature={type:'Feature',properties:{name:owner},geometry:merged};
+        layer.append('path').datum(feature).attr('d',WORLD_PATH)
+          .attr('fill',color).attr('fill-opacity',1)
+          .attr('stroke','#172638').attr('stroke-width',0.85)
+          .attr('stroke-linejoin','round').attr('vector-effect','non-scaling-stroke');
+      }catch(error){
+        // If a merge fails, the original country shapes remain visible.
+      }
+    });
+  });
+  layer.raise();
+}
+
+function updateMapColors(){
+  if(!state)return;
+  state.countries.forEach(c=>{if(c.isPlayer && c.name===state.playerCountry){c.owner=state.playerCountry;}});
+  const countryByName=new Map(state.countries.map(x=>[x.name,x]));
+  state.countries.forEach(c=>{
+    const el=document.getElementById('country-shape-'+c.mapIndex);
+    const ownerCountry=countryByName.get(c.owner);
+    const ownerColor=ownerCountry ? (COUNTRY_COLORS[ownerCountry.eng] || stableCountryColor(ownerCountry.eng)) : stableCountryColor(c.eng||c.owner||c.name);
+    if(el){
+      el.style.fill=ownerColor;
+      el.style.fillOpacity=c.isPlayer?'0.92':(c.atWar?'0.82':'0.76');
+      const conquered=c.owner && c.owner!==c.name;
+      el.style.stroke=conquered?'none':(c.isPlayer?'#ffe082':'#172638');
+      el.style.strokeWidth=conquered?'0':(c.isPlayer?'1.25':'0.65');
+    }
+    const label=document.getElementById('label-'+c.mapIndex);
+    if(label)label.textContent=(c.owner && c.owner!==c.name) ? '' : c.name;
+  });
+  updateOwnerMergedShapes();
+  updateOwnerLabels(countryByName);
+}
+const ownerLabelEls=[];
+function updateOwnerLabels(byName){
+  const gEl=document.querySelector('#map-svg > g');if(!gEl)return;
+
+  // Keep every independent country's original label visible. Only conquered
+  // territories lose their former name and receive the sovereign owner's label.
+  const conquered=state.countries.filter(c=>
+    c.owner && c.owner!==c.name && typeof c.x==='number'
+  );
+  const byIndex=new Map(conquered.map(c=>[c.mapIndex,c]));
+  const seen=new Set();
+  const clusters=[];
+
+  conquered.forEach(start=>{
+    if(seen.has(start.mapIndex))return;
+    const owner=start.owner, comp=[], queue=[start];
+    seen.add(start.mapIndex);
+    while(queue.length){
+      const current=queue.pop();
+      comp.push(current);
+      (WORLD_NEIGHBORS[current.mapIndex]||new Set()).forEach(next=>{
+        const adjacent=byIndex.get(next);
+        if(adjacent && adjacent.owner===owner && !seen.has(next)){
+          seen.add(next);
+          queue.push(adjacent);
+        }
+      });
+    }
+    clusters.push({owner,comp});
+  });
+
+  // Clear original labels only on conquered regions.
+  conquered.forEach(c=>{
+    const label=document.getElementById('label-'+c.mapIndex);
+    if(label)label.textContent='';
+  });
+
+  let k=0;
+  clusters.forEach(cl=>{
+    const ownerCountry=byName.get(cl.owner);
+    const nm=ownerCountry?ownerCountry.name:cl.owner;
+    const mx=cl.comp.reduce((t,c)=>t+c.x,0)/cl.comp.length;
+    const my=cl.comp.reduce((t,c)=>t+c.y,0)/cl.comp.length;
+    let el=ownerLabelEls[k];
+    if(!el){
+      el=document.createElementNS('http://www.w3.org/2000/svg','text');
+      el.setAttribute('text-anchor','middle');
+      el.setAttribute('fill','#fff7d6');
+      el.setAttribute('font-weight','700');
+      el.setAttribute('font-family','Arial, Segoe UI, sans-serif');
+      el.setAttribute('paint-order','stroke');
+      el.setAttribute('stroke','#071522');
+      el.setAttribute('stroke-width','0.9px');
+      el.setAttribute('stroke-linejoin','round');
+      el.setAttribute('pointer-events','none');
+      gEl.appendChild(el);
+      ownerLabelEls[k]=el;
+    }
+    el.style.display='';
+    el.textContent=nm;
+    el.setAttribute('x',mx);
+    el.setAttribute('y',my+3);
+    el.setAttribute('font-size',(3.2*(nm.length>9?Math.max(.55,9/nm.length):1)).toFixed(2)+'px');
+    k++;
+  });
+  for(let i=k;i<ownerLabelEls.length;i++)ownerLabelEls[i].style.display='none';
+}
+function routePoint(o,t){const u=1-t;return {x:u*u*o.x1+2*u*t*o.cx+t*t*o.x2,y:u*u*o.y1+2*u*t*o.cy+t*t*o.y2};}
+function fleetColor(o){
+  if(o._col)return o._col;
+  const c=state.countries.find(x=>x.name===o.from)||state.countries.find(x=>x.name===state.playerCountry);
+  if(!c)return '#cfd8de';
+  const oc=state.countries.find(x=>x.name===c.owner);
+  return o._col=oc?(COUNTRY_COLORS[oc.eng]||stableCountryColor(oc.eng)):stableCountryColor(c.owner||c.name);
+}
+function drawShip(s){
+  const t=s.progress,pt=routePoint(s,t),a=routePoint(s,Math.min(1,t+.01)),angle=Math.atan2(a.y-pt.y,a.x-pt.x),col=fleetColor(s);
+  ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(angle);ctx.scale(.28,.28);
+  ctx.lineJoin='round';ctx.lineWidth=1.4;ctx.strokeStyle='#0f1c2b';
+  ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(21,0);ctx.quadraticCurveTo(16,8,6,8);ctx.lineTo(-18,8);ctx.lineTo(-19,-8);ctx.lineTo(6,-8);ctx.quadraticCurveTo(16,-8,21,0);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='rgba(0,0,0,.3)';ctx.fillRect(-10,-5,20,10);
+  ctx.fillStyle='#f4f7f9';ctx.fillRect(-18,-5,6,10);ctx.strokeRect(-18,-5,6,10);
+  ctx.restore();
+}
+function drawPlane(p){
+  const t=p.progress,pt=routePoint(p,t),a=routePoint(p,Math.min(1,t+.01)),angle=Math.atan2(a.y-pt.y,a.x-pt.x),col=fleetColor(p);
+  ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(angle);ctx.scale(.28,.28);
+  ctx.lineJoin='round';ctx.lineWidth=1.3;ctx.strokeStyle='#0f1c2b';ctx.fillStyle=col;
+  ctx.beginPath();ctx.moveTo(21,0);ctx.lineTo(13,-2.8);ctx.lineTo(4,-2);ctx.lineTo(-7,-18);ctx.lineTo(-12,-18);ctx.lineTo(-8,-2);ctx.lineTo(-17,-2);ctx.lineTo(-24,-8);ctx.lineTo(-26,-8);ctx.lineTo(-23,0);ctx.lineTo(-26,8);ctx.lineTo(-24,8);ctx.lineTo(-17,2);ctx.lineTo(-8,2);ctx.lineTo(-12,18);ctx.lineTo(-7,18);ctx.lineTo(4,2);ctx.lineTo(13,2.8);ctx.closePath();ctx.fill();ctx.stroke();
+  ctx.fillStyle='#f4f7f9';ctx.beginPath();ctx.moveTo(21,0);ctx.lineTo(15,-1.7);ctx.lineTo(15,1.7);ctx.closePath();ctx.fill();
+  ctx.restore();
+}
+// نمای بالایی ساده و بازی‌گونه از F-14 با بال‌های متغیر و دو سکان دم
+function drawF14(c){
+  c.save();
+  c.fillStyle='#dce7ef'; c.strokeStyle='#34495e'; c.lineWidth=1.15;
+  c.beginPath();
+  c.moveTo(19,0); c.lineTo(7,-2.5); c.lineTo(1,-5); c.lineTo(-5,-16);
+  c.lineTo(-10,-17); c.lineTo(-8,-5); c.lineTo(-18,-10); c.lineTo(-21,-8);
+  c.lineTo(-13,-1.5); c.lineTo(-13,1.5); c.lineTo(-21,8); c.lineTo(-18,10);
+  c.lineTo(-8,5); c.lineTo(-10,17); c.lineTo(-5,16); c.lineTo(1,5);
+  c.lineTo(7,2.5); c.closePath(); c.fill(); c.stroke();
+  c.fillStyle='#7f98aa'; c.fillRect(-13,-3,8,2); c.fillRect(-13,1,8,2);
+  c.fillStyle='#263746'; c.beginPath(); c.moveTo(-11,-7); c.lineTo(-17,-13); c.lineTo(-15,-5); c.closePath(); c.fill();
+  c.beginPath(); c.moveTo(-11,7); c.lineTo(-17,13); c.lineTo(-15,5); c.closePath(); c.fill();
+  c.fillStyle='#9edcf5'; c.beginPath(); c.moveTo(13,0); c.lineTo(7,-1.4); c.lineTo(7,1.4); c.closePath(); c.fill();
+  c.restore();
+}
+function drawJet(p){
+  const t=p.progress,pt=routePoint(p,t),a=routePoint(p,Math.min(1,t+.01)),angle=Math.atan2(a.y-pt.y,a.x-pt.x);
+  ctx.save();ctx.translate(pt.x,pt.y);ctx.rotate(angle);ctx.scale(.4,.4);
+  ctx.strokeStyle='rgba(120,220,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(-28,0);ctx.lineTo(-13,0);ctx.stroke();
+  drawF14(ctx);ctx.restore();
+}
+function drawExplosion(e){
+  const p=e.t/e.duration,ease=1-Math.pow(1-p,2.2),TAU=Math.PI*2,R=e.maxR,a=1-p;
+  ctx.save();
+  if(p>.35){ctx.globalAlpha=.35*(1-p)/.65;ctx.fillStyle='#3b3a3a';ctx.beginPath();ctx.arc(e.x,e.y-R*.15*p,R*(.45+.35*p),0,TAU);ctx.fill();}
+  ctx.globalAlpha=Math.max(0,.75*a);ctx.strokeStyle='#ffe9b0';ctx.lineWidth=Math.max(.5,3*(1-p));ctx.beginPath();ctx.arc(e.x,e.y,R*1.15*ease,0,TAU);ctx.stroke();
+  const r=Math.max(1,R*.8*ease+R*.15),g=ctx.createRadialGradient(e.x,e.y,0,e.x,e.y,r);
+  g.addColorStop(0,`rgba(255,255,235,${a})`);g.addColorStop(.35,`rgba(255,200,70,${a*.9})`);g.addColorStop(.7,`rgba(240,90,20,${a*.6})`);g.addColorStop(1,'rgba(120,20,0,0)');
+  ctx.globalAlpha=1;ctx.fillStyle=g;ctx.beginPath();ctx.arc(e.x,e.y,r,0,TAU);ctx.fill();
+  ctx.lineCap='round';
+  e.particles.forEach(pt=>{const k=e.t,k2=Math.max(0,k-1.6),px=e.x+pt.vx*k,py=e.y+pt.vy*k+.12*k*k,qx=e.x+pt.vx*k2,qy=e.y+pt.vy*k2+.12*k2*k2;ctx.globalAlpha=a;ctx.strokeStyle=pt.hot?'#fff4b8':'#ffa63a';ctx.lineWidth=pt.size;ctx.beginPath();ctx.moveTo(qx,qy);ctx.lineTo(px,py);ctx.stroke();});
+  ctx.restore();
+}
+function drawNuke(n){
+  const p=n.t/n.duration,ease=1-Math.pow(1-p,2),a=Math.max(0,1-p*p),TAU=Math.PI*2,R=n.maxR;
+  ctx.save();
+  if(p<.3){const fr=R*(1.2+p*5),fg=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,fr);fg.addColorStop(0,`rgba(255,255,255,${.95*(1-p/.3)})`);fg.addColorStop(1,'rgba(255,230,150,0)');ctx.fillStyle=fg;ctx.beginPath();ctx.arc(n.x,n.y,fr,0,TAU);ctx.fill();}
+  [1,.7].forEach((m,i)=>{ctx.globalAlpha=Math.max(0,.8*a);ctx.strokeStyle=i?'#ffb35c':'#fff1c4';ctx.lineWidth=Math.max(.5,(i?3:5)*(1-p));ctx.beginPath();ctx.arc(n.x,n.y,R*1.5*m*ease,0,TAU);ctx.stroke();});
+  const rise=R*.95*ease,capR=R*.5*(.35+.65*ease),cy=n.y-rise;
+  ctx.globalAlpha=a;
+  const sg=ctx.createLinearGradient(0,n.y,0,cy);sg.addColorStop(0,'rgba(255,140,40,.85)');sg.addColorStop(1,'rgba(150,80,40,.8)');
+  ctx.fillStyle=sg;ctx.beginPath();ctx.moveTo(n.x-R*.13,n.y);ctx.lineTo(n.x-R*.07,cy);ctx.lineTo(n.x+R*.07,cy);ctx.lineTo(n.x+R*.13,n.y);ctx.closePath();ctx.fill();
+  const cg=ctx.createRadialGradient(n.x,cy,0,n.x,cy,capR);cg.addColorStop(0,'rgba(255,240,190,.95)');cg.addColorStop(.5,'rgba(255,150,50,.85)');cg.addColorStop(1,'rgba(110,50,25,.5)');
+  ctx.fillStyle=cg;ctx.beginPath();ctx.ellipse(n.x,cy,capR*1.25,capR*.8,0,0,TAU);ctx.fill();
+  const gr=R*.55*Math.min(1,p*3+.2),gg=ctx.createRadialGradient(n.x,n.y,0,n.x,n.y,gr);gg.addColorStop(0,'rgba(255,230,160,.9)');gg.addColorStop(1,'rgba(220,70,10,0)');
+  ctx.fillStyle=gg;ctx.beginPath();ctx.arc(n.x,n.y,gr,0,TAU);ctx.fill();
+  ctx.restore();
+}
+function spawnExplosion(x,y,size=50){const D=14,particles=[];for(let i=0;i<16;i++){const ang=Math.random()*Math.PI*2,spd=size*(.5+Math.random()*.9)/D;particles.push({vx:Math.cos(ang)*spd,vy:Math.sin(ang)*spd,size:.8+Math.random()*1.6,hot:Math.random()<.4})}state.explosions.push({x,y,t:0,duration:D,maxR:size,particles});if(state.explosions.length>24)state.explosions.splice(0,state.explosions.length-24)}
+function spawnNuke(x,y){state.nukeFx.push({x,y,t:0,duration:26,maxR:120});if(state.nukeFx.length>4)state.nukeFx.shift();spawnExplosion(x,y,120)}
+function updateExplosions(){state.explosions.forEach(e=>e.t++);state.explosions=state.explosions.filter(e=>e.t<e.duration)}
+function updateNukes(){state.nukeFx.forEach(n=>n.t++);state.nukeFx=state.nukeFx.filter(n=>n.t<n.duration)}
+
+function updateShips(){
+  state.tradeShips.forEach(s=>{
+    s.progress+=fleetDt/(s.dur||110);
+    if(s.progress>=1&&!s.done){
+      s.done=true;
+      const gold=40+Math.floor(Math.random()*30);
+      state.money+=gold;
+      showToast(`🚢 کشتی تجاری رسید! +${gold}💰`);
+      playSound('cash');
+      updateUI();
+    }
+  });
+  state.tradeShips=state.tradeShips.filter(s=>!(s.done&&s.progress>=1.2));
+}
+function updatePlanes(){
+  state.planes.forEach(p=>{
+    p.progress+=fleetDt/(p.dur||100);
+    if(p.progress>=1&&!p.done){
+      p.done=true;
+      const oil=20+Math.floor(Math.random()*20);
+      state.oil+=oil;
+      showToast(`✈️ هواپیما برگشت! +${oil}🛢`);
+      playSound('cash');
+      updateUI();
+    }
+  });
+  state.planes=state.planes.filter(p=>!(p.done&&p.progress>=1.2));
+}
+function updateJets(){
+  state.jets.forEach(p=>{
+    p.progress+=fleetDt/(p.dur||30);
+    if(p.progress>=1&&!p.done){
+      p.done=true;
+      if(p.attackDamage){const target=state.countries.find(c=>c.name===p.targetName);if(target){target.army=Math.max(0,target.army-p.attackDamage);spawnExplosion(target.x,target.y,72);playSound('explosion');showToast(`🛩️ حمله هوایی با F-14 انجام شد؛ ${p.attackDamage} نیرو از ${target.name} کم شد.`);updateUI();if(state.selected)selectCountry(state.selected);}}
+      else showToast(`🛩️ جنگنده به مقصد رسید.`);
+    }
+  });
+  state.jets=state.jets.filter(p=>!(p.done&&p.progress>=1.2));
+}
+
+let activeBuildingRef=null;
+function hideBuildingMiniPanel(){const el=document.getElementById('building-mini-panel');if(el)el.style.display='none';activeBuildingRef=null;}
+function trySelectBuildingAt(x,y){
+  if(!state || !state.buildings)return false;
+  let best=null,bestD=Infinity;
+  for(const [country,list] of Object.entries(state.buildings)){
+    for(const b of list){
+      const d=Math.hypot(b.x-x,b.y-y);
+      if(d<bestD){bestD=d;best={country,b};}
+    }
+  }
+  const hitRadius=Math.max(9,17/Math.max(.7,currentTransform.k));
+  if(!best || bestD>hitRadius)return false;
+  const owner=state.countries.find(c=>c.name===best.country);
+  if(!owner || !owner.isPlayer){showToast('فقط ساختمان‌های کشور خودت قابل مدیریت هستند.');return true;}
+  activeBuildingRef={country:best.country,building:best.b};
+  showBuildingMiniPanel(best.country,best.b);
+  return true;
+}
+function showBuildingMiniPanel(country,b){
+  closeRadial();
+  const panel=document.getElementById('building-mini-panel');
+  if(!panel)return;
+  const styles=BUILDING_STYLES[b.type]||{};
+  const names={port:'بندر',airport:'فرودگاه',barracks:'پادگان',missile:'پایگاه موشکی',defense:'پدافند',army:'مرکز ارتش',nuke:'پایگاه اتمی',jet:'پایگاه جنگنده'};
+  const level=b.level||1;
+  const cost=Math.floor(100*level*1.65);
+  document.getElementById('building-mini-title').textContent=(styles.label||'🏗️')+' '+(names[b.type]||'ساختمان');
+  document.getElementById('building-mini-info').textContent=`کشور: ${country} | سطح: ${level} | ${b.isBuilding?'در حال ساخت':'آماده'}${b.isBuilding?' | '+Math.ceil(b.timeLeft)+' ثانیه':''}${buildingExtraInfo(b)}`;
+  const special=document.getElementById('building-special-actions');
+  if(special){
+    special.innerHTML='';
+    if(!b.isBuilding&&b.type==='jet'){
+      const btn=document.createElement('button');btn.className='purple';btn.textContent='🛩️ ساخت جنگنده (۲۵۰💰)';btn.onclick=()=>buildFighterFromBuilding(country,b);special.appendChild(btn);
+    }
+    if(!b.isBuilding&&b.type==='missile'){
+      const aim=document.createElement('button');aim.className='gold';aim.textContent='🎯 هدف‌گیری و شلیک خودکار';aim.onclick=selectMissileTarget;special.appendChild(aim);
+      const status=document.createElement('span');status.style.cssText='font-size:9px;color:#c5d5e5;width:100%';status.textContent='با انتخاب هدف، موشک خودکار شلیک می‌شود';special.appendChild(status);
+    }
+    if(!b.isBuilding&&b.type==='nuke'){
+      const aim=document.createElement('button');aim.className='nuke';aim.textContent='☢️ هدف‌گیری و شلیک خودکار';aim.onclick=selectNukeTarget;special.appendChild(aim);
+      const status=document.createElement('span');status.style.cssText='font-size:9px;color:#c5d5e5;width:100%';status.textContent='با انتخاب هدف، بمب اتم خودکار شلیک می‌شود';special.appendChild(status);
+    }
+    if(!b.isBuilding&&b.type==='nuke'){
+      const make=document.createElement('button');make.className='nuke';make.textContent='☢️ ساخت بمب اتم (۳۰۰💰)';make.onclick=()=>buyNuke();special.appendChild(make);
+    }
+  }
+  const up=document.getElementById('building-mini-upgrade');
+  up.textContent=level>=5?'حداکثر سطح':'⬆️ ارتقا ('+cost+'💰)';
+  up.disabled=!!b.isBuilding || level>=5 || state.money<cost;
+  up.onclick=()=>upgradeSelectedBuilding();
+  document.getElementById('building-mini-delete').disabled=!!b.isBuilding;
+  document.getElementById('building-mini-delete').onclick=()=>deleteSelectedBuilding();
+  document.getElementById('building-mini-close').onclick=hideBuildingMiniPanel;
+  const sx=(xPos)=>((xPos*currentTransform.k+currentTransform.x)/1400)*document.getElementById('mapArea').clientWidth;
+  const sy=(yPos)=>((yPos*currentTransform.k+currentTransform.y)/700)*document.getElementById('mapArea').clientHeight;
+  panel.style.left=Math.max(95,Math.min(document.getElementById('mapArea').clientWidth-95,sx(b.x)))+'px';
+  panel.style.top=Math.max(90,Math.min(document.getElementById('mapArea').clientHeight-12,sy(b.y)-10))+'px';
+  panel.style.display='block';
+}
+function upgradeSelectedBuilding(){
+  if(!activeBuildingRef)return;
+  const {country,building:b}=activeBuildingRef;
+  if(!(state.buildings[country]||[]).includes(b))return hideBuildingMiniPanel();
+  const level=b.level||1,cost=Math.floor(100*level*1.65);
+  if(b.isBuilding||level>=5||state.money<cost){showToast('پول کافی نیست یا ساختمان آماده ارتقا نیست.');return;}
+  state.money-=cost;b.level=level+1;
+  // افزایش محدود و نمایشی دوام/کارایی ساختمان
+  b.upgradeBonus=(b.upgradeBonus||0)+1;
+  playSound('build');showToast(`⬆️ ساختمان به سطح ${b.level} ارتقا یافت.`);updateUI();showBuildingMiniPanel(country,b);
+}
+function deleteSelectedBuilding(){
+  if(!activeBuildingRef)return;
+  const {country,building:b}=activeBuildingRef;
+  const list=state.buildings[country]||[],idx=list.indexOf(b);
+  if(idx<0)return hideBuildingMiniPanel();
+  if(b.isBuilding){showToast('ساختمان در حال ساخت را فعلاً نمی‌توان حذف کرد.');return;}
+  list.splice(idx,1);playSound('click');showToast('ساختمان حذف شد.');hideBuildingMiniPanel();updateUI();
+}
+
+const BUILD_INFO={port:['🚢','بندر'],airport:['✈️','فرودگاه'],barracks:['🏰','پادگان'],missile:['🚀','پایگاه موشکی'],defense:['🛡','پدافند'],army:['🪖','مرکز ارتش'],nuke:['☢️','پایگاه اتمی'],jet:['🛩️','پایگاه جنگنده']};
+const faNum=n=>Number(n).toLocaleString('fa-IR');
+let radOpen=false,radPending=null,radItems=[],radSig='',radMode=null;
+const radTap={x:null,y:null};
+function closeRadial(){radOpen=false;radPending=null;radMode=null;radSig='';const r=document.getElementById('radial');if(r)r.style.display='none';}
+function radBuildItems(c){
+  const items=[],name=c.name,m=state.money;
+  if(c.isPlayer){
+    Object.keys(BUILD_INFO).forEach(t=>{const cost=BUILD_COSTS[t];items.push({id:t,ic:BUILD_INFO[t][0],nm:BUILD_INFO[t][1],cost,note:'⏱ '+faNum(BUILD_TIMES[t])+' ثانیه',ok:m>=cost,why:'پول کافی نیست',run:()=>{startPlacement(t);if(placementMode===t)closeRadial();}});});
+  }else{
+    const fighters=state.fighters||0,mBase=findLaunchBase('missile'),nBase=findLaunchBase('nuke');
+    const done=fn=>()=>{fn();closeRadial();};
+    if(!c.atWar) items.push({id:'war',ic:'⚔️',nm:'اعلام جنگ',ok:true,run:()=>declareWar(name)});
+    else{
+      const playerCountry=state.countries.find(x=>x.name===state.playerCountry);
+      if(countriesShareLandBorder(playerCountry,c))items.push({id:'atk',ic:'🗡️',nm:'حمله زمینی ('+faNum(state.army)+' نیرو)',ok:state.army>=30&&!c.battlePending,why:c.battlePending?'نبرد در جریان است':'حداقل ۳۰ نیرو لازم است',run:done(()=>attack(name))});
+      else items.push({id:'seaAtk',ic:'🚢',nm:'اعزام نیرو از راه دریا',ok:state.army>=30&&!c.battlePending,why:'حداقل ۳۰ نیرو لازم است',note:'⏱ زمان رسیدن نمایش داده می‌شود',run:done(()=>launchOverseasAttack(name))});
+      items.push({id:'jatk',ic:'🛩️',nm:'حمله هوایی ('+faNum(fighters)+')',ok:fighters>0,why:'جنگنده نداری',run:done(()=>jetAttack(name))});
+      items.push({id:'dfig',ic:'🛫',nm:'اعزام جنگنده',ok:fighters>0,why:'جنگنده نداری',run:done(()=>dispatchFighter(name))});
+    }
+    items.push({id:'lm',ic:'🚀',nm:'پرتاب موشک',cost:50,ok:!!mBase&&m>=50,why:!mBase?'پایگاه موشکی لازم است':'پول کافی نیست',note:'🎯 انتخاب هدف',run:()=>{radMode='missile';}});
+    items.push({id:'ln',ic:'☢️',nm:'پرتاب بمب اتم',cost:300,ok:!!nBase&&state.nukes>0&&m>=300,why:!nBase?'پایگاه اتمی لازم است':state.nukes<1?'بمب اتم نداری':'پول کافی نیست',note:'🎯 انتخاب هدف',run:()=>{radMode='nuke';}});
+  }
+  return items;
+}
+function radTargetItems(c){
+  const type=radMode,name=c.name,cost=type==='nuke'?300:50,base=findLaunchBase(type),stockOk=type==='nuke'?state.nukes>0:true;
+  const ok=!!base&&state.money>=cost&&stockOk,why=!base?(type==='nuke'?'پایگاه اتمی لازم است':'پایگاه موشکی لازم است'):!stockOk?'بمب اتم نداری':'پول کافی نیست';
+  const items=[{id:'back',ic:'↩️',nm:'بازگشت',ok:true,run:()=>{radMode=null;}},{id:'tc',ic:'🎯',nm:'هدف: مرکز کشور',cost,ok,why,run:()=>{launchAtCountry(name,type);closeRadial();}}];
+  const seen={};
+  (state.buildings[name]||[]).forEach(b=>{if(seen[b.type])seen[b.type].n++;else seen[b.type]={b,n:1};});
+  Object.keys(seen).forEach(t=>{const o=seen[t],info=BUILD_INFO[t]||['🏗','ساختمان'];items.push({id:'t_'+t,ic:info[0],nm:'هدف: '+info[1]+(o.n>1?' ×'+faNum(o.n):''),cost,ok,why,run:()=>{launchAtCountry(name,type,o.b);closeRadial();}});});
+  return items;
+}
+function radLabels(){
+  const pill=document.getElementById('rad-info'),ctr=document.getElementById('rad-center');
+  const it=radItems.find(x=>x.id===radPending);
+  document.querySelectorAll('#rad-ring .rad-item').forEach(b=>b.classList.toggle('active',b.dataset.id===radPending));
+  if(it){
+    pill.className='pick';
+    pill.innerHTML=it.ic+' '+it.nm+(it.cost?' · '+faNum(it.cost)+' 💰':'')+(it.note?' · '+it.note:'')+(it.ok?'':' <span class="bad">— '+it.why+'</span>');
+    ctr.className=it.ok?'go':'';ctr.innerHTML=it.ok?'<span>✓</span>'+(it.cost?'<small>'+faNum(it.cost)+'</small>':''):'✕';
+  }else{
+    pill.className='';
+    const g=id=>document.getElementById(id).textContent;
+    pill.textContent=g('selTitle')+' · '+g('selStatus')+' · 🪖 '+g('selArmy')+' · '+g('selMoney');
+    ctr.className='';ctr.textContent='✕';
+  }
+  const root=document.getElementById('radial'),x=parseFloat(root.style.left)||0,w=pill.offsetWidth;
+  const left=Math.max(w/2+4,Math.min(innerWidth-w/2-4,x));
+  pill.style.left=(left-x)+'px';
+}
+function renderRadial(fresh){
+  if(!radOpen)return;
+  const c=state.countries.find(x=>x.name===state.selected);
+  if(!c){closeRadial();return;}
+  const items=radMode?radTargetItems(c):radBuildItems(c),sig=c.name+'|'+(radMode||'')+'|'+items.map(i=>i.id+(i.ok?1:0)).join(',');
+  radItems=items;
+  if(radPending&&!items.some(i=>i.id===radPending))radPending=null;
+  if(fresh||sig!==radSig){
+    radSig=sig;
+    const n=items.length,R=Math.max(66,Math.ceil(n*46/(2*Math.PI))),W=innerWidth,H=innerHeight;
+    const tx=radTap.x==null?W/2:radTap.x,ty=radTap.y==null?H/2:radTap.y;
+    const x=Math.max(R+24,Math.min(W-R-24,tx)),y=Math.max(R+72,Math.min(H-R-24,ty));
+    const root=document.getElementById('radial');
+    root.style.left=x+'px';root.style.top=y+'px';root.style.display='block';
+    document.getElementById('rad-info').style.top=-(R+28)+'px';
+    document.getElementById('rad-ring').innerHTML=items.map((it,i)=>{const a=-Math.PI/2+i*2*Math.PI/n;return '<button class="rad-item'+(it.ok?'':' dis')+'" data-id="'+it.id+'" style="left:'+Math.round(R*Math.cos(a))+'px;top:'+Math.round(R*Math.sin(a))+'px;animation-delay:'+(i*18)+'ms" onclick="radPick('+i+')">'+it.ic+'</button>';}).join('');
+  }
+  radLabels();
+}
+function radPick(i){const it=radItems[i];if(!it)return;playSound('click');radPending=(radPending===it.id)?null:it.id;radLabels();}
+function radCenter(){
+  const it=radItems.find(x=>x.id===radPending);
+  if(!it||!it.ok){closeRadial();return;}
+  radPending=null;it.run();renderRadial(false);
+}
+(function(){const bind=()=>{const m=document.getElementById('mapArea');if(m)m.addEventListener('pointerdown',()=>{if(radOpen)closeRadial();},true);};
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',bind);else bind();})();
+
+function selectCountry(name,userOpen){
+  if(!name)return;
+  let c=state.countries.find(x=>x.name===name);
+  if(!c)return;
+  // Clicking any former country territory opens the current owner's country panel.
+  if(c.owner && c.owner!==c.name){
+    const sovereign=state.countries.find(x=>x.name===c.owner);
+    if(sovereign){c=sovereign;name=sovereign.name;}
+  }
+  if(!userOpen&&!radOpen){state.selected=name;return;}
+  hideBuildingMiniPanel();
+  state.selected=name;
+  if(userOpen){radOpen=true;radPending=null;radMode=null;}
+  document.getElementById('selTitle').textContent='🏴 '+name;
+  
+  let status=c.isPlayer?'✅ شما':c.ally?'🤝 متحد':c.atWar?'⚔️ دشمن':c.peace?'🕊 صلح':'⚪ خنثی';
+  document.getElementById('selStatus').textContent=status;
+  document.getElementById('selArmy').textContent=Number(c.isPlayer?state.army:c.army||0).toLocaleString('en-US');
+  document.getElementById('selMoney').textContent=Number(c.isPlayer?state.money:c.money||0).toLocaleString('en-US')+' 💰';
+  
+  let html='';
+  if(c.isPlayer){
+    html=`<div style="color:#ffd700;font-size:11px">✅ این کشور شماست</div>`;
+    html+=`<div style="font-size:9px;color:#9fc8dc;margin-top:5px">برای مدیریت کشور و ساخت ساختمان‌ها از گزینه‌های ساخت استفاده کن.</div>`;
+    document.getElementById('buildActions').style.display='block';
+  }else{
+    document.getElementById('buildActions').style.display='none';
+    const player=state.countries.find(x=>x.name===state.playerCountry);
+    html='';
+    html+=`<button class="gold" onclick="launchAtCountry('${name}','missile')" ${state.missiles>0&&findLaunchBase('missile')?'':'disabled'}>🚀 پرتاب موشک</button>`;
+    html+=`<button class="nuke" onclick="launchAtCountry('${name}','nuke')" ${state.nukes>0&&findLaunchBase('nuke')?'':'disabled'}>☢️ پرتاب بمب اتم</button>`;
+    html+=`<div style="font-size:9px;color:#9aa;margin-top:5px">برای شلیک، پایگاه مربوطه لازم است.</div>`;
+    if(c.atWar){
+      html+=`<div style="border-top:1px solid #34445c;margin-top:8px;padding-top:7px"><b style="font-size:10px;color:#ffb0a0">⚔️ پنل جنگ</b>`;
+      if(countriesShareLandBorder(player,c))html+=`<button class="danger" onclick="attack('${name}')" ${state.army>=30&&!c.battlePending?'':'disabled'}>⚔️ حمله زمینی با نیروها (${state.army})</button>`;
+      else html+=`<button class="danger" onclick="launchOverseasAttack('${name}')" ${state.army>=30&&!c.battlePending?'':'disabled'}>🚢 اعزام نیرو از راه دریا (${state.army})</button><div style="font-size:9px;color:#ffd166">نیروها به‌صورت نقطه روی نقشه حرکت می‌کنند و زمان رسیدن نمایش داده می‌شود.</div>`;
+      html+=`<button class="gold" onclick="missileAttack('${name}')" ${state.missiles>0&&findLaunchBase('missile')?'':'disabled'}>🚀 حمله موشکی</button>`;
+      html+=`<button class="purple" onclick="jetAttack('${name}')" ${(state.fighters||0)>0?'':'disabled'}>🛩️ حمله هوایی (${state.fighters||0})</button>`;
+      html+=`<button class="purple" onclick="dispatchFighter('${name}')" ${(state.fighters||0)>0?'':'disabled'}>🛫 اعزام جنگنده</button></div>`;
+    } else {html+=`<button class="danger" onclick="declareWar('${name}')" style="margin-top:7px">⚔️ اعلام جنگ</button>`;}
+    /* دیپلماسی از پنل جدا شده تا پنل هدف خلوت بماند. */
+  }
+  document.getElementById('selActions').innerHTML=html;
+  renderRadial(!!userOpen);
+}
+
+function launchAtCountry(name,type,bld){const target=state.countries.find(c=>c.name===name);if(!target||target.isPlayer)return;const base=findLaunchBase(type);if(!base){showToast(type==='nuke'?'پایگاه اتمی لازم است.':'پایگاه موشکی لازم است.');return;}if(type==='missile'){if(state.money<50){showToast('پول کافی نداری!');return;}state.money-=50;}else{if(state.nukes<1||state.money<300){showToast('بمب اتم یا پول کافی نداری!');return;}state.nukes--;state.money-=300;}launchProjectile(base,bld?bld.x:target.x,bld?bld.y:target.y,type);if(bld){const pr=state.projectiles[state.projectiles.length-1];pr.tc=name;pr.bx=bld.x;pr.by=bld.y;}showToast(type==='nuke'?'بمب اتم در مسیر هدف قرار گرفت.':'موشک به سمت هدف شلیک شد.');updateUI();selectCountry(name);}
+function dispatchFleetAsset(country,type){
+  const target=state.countries.find(c=>c.name===country), origin=state.countries.find(c=>c.name===state.playerCountry);
+  if(!target||target.isPlayer||!origin)return;
+  if(target.radioactiveUntil>Date.now()){showToast('☢️ این منطقه هنوز آلوده است؛ اعزام ناوگان ممکن نیست.');return;}
+  if(type==='plane'){
+    if((state.commercialPlanes||0)<1){showToast('هواپیمای تجاری در ناوگان نداری.');return;}
+    state.commercialPlanes--;
+    state.planes.push({x1:origin.x,y1:origin.y,x2:target.x,y2:target.y,cx:(origin.x+target.x)/2,cy:(origin.y+target.y)/2-95,progress:0,dur:fleetDur('plane'),from:origin.name,missionCountry:country});
+    showToast('✈️ هواپیما به مأموریت اعزام شد.');
+  }else{
+    if((state.commercialShips||0)<1){showToast('کشتی تجاری در ناوگان نداری.');return;}
+    const route=createSeaRoute(origin,target);
+    if(!route){showToast('مسیر دریایی امنی روی آب پیدا نشد؛ کشتی اعزام نشد.');return;}
+    state.commercialShips--;
+    state.tradeShips.push({...route,progress:0,dur:fleetDur('ship'),from:origin.name,done:false,missionCountry:country});
+    showToast('🚢 کشتی از مسیر دریایی و فقط روی آب اعزام شد.');
+  }
+  playSound('launch');updateUI();selectCountry(country);
+}
+function closeGameModal(modalId){
+  const modal=document.getElementById(modalId);
+  if(!modal)return;
+  modal.style.display='none';
+  modal.setAttribute('aria-hidden','true');
+  if(modalId==='fleet-modal'){
+    const menu=document.getElementById('hamburger-menu');
+    if(menu)menu.style.display='none';
+  }
+}
+function openFleetMenu(){
+  const menu=document.getElementById('hamburger-menu');
+  const modal=document.getElementById('fleet-modal');
+  if(menu)menu.style.display='none';
+  if(modal){modal.style.display='flex';modal.setAttribute('aria-hidden','false');}
+  refreshFleetMenu();
+}
+
+document.querySelectorAll('.game-modal').forEach(modal=>{
+  modal.addEventListener('click',event=>{if(event.target===modal)closeGameModal(modal.id);});
+});
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'){
+    const fleet=document.getElementById('fleet-modal');
+    if(fleet&&fleet.style.display==='flex')closeGameModal('fleet-modal');
+  }
+});
+function refreshFleetMenu(){document.getElementById('fleet-counts').innerHTML=`<hr>جنگنده: ${state.fighters||0} | هواپیمای تجاری: ${state.commercialPlanes||0} | کشتی تجاری: ${state.commercialShips||0}`;const c=state.countries.find(x=>x.name===state.selected);document.getElementById('fleet-steal-actions').innerHTML=c&&!c.isPlayer?`<hr><b>دارایی‌های ${c.name}</b><button class="gold" onclick="stealAsset('${c.name}','plane')">🕵️ تصاحب هواپیمای تجاری (۱۲۰💰)</button><button class="gold" onclick="stealAsset('${c.name}','ship')">🕵️ تصاحب کشتی تجاری (۱۵۰💰)</button>`:'<hr>برای تصاحب دارایی، ابتدا یک کشور دیگر را انتخاب کن.';}
+function payFleet(cost){if(state.money<cost){showToast('پول کافی نداری!');return false;}state.money-=cost;return true;}
+function buildFighter(){if(!payFleet(250))return;state.fighters=(state.fighters||0)+1;playSound('build');showToast('🛩️ یک جنگنده ساخته شد.');updateUI();refreshFleetMenu();}
+function buildFighterFromBuilding(country,b){if(!b||b.type!=='jet'||b.isBuilding)return;if(!state.buildings[country]?.includes(b))return;if(!payFleet(250))return;state.fighters=(state.fighters||0)+1;playSound('build');showToast('🛩️ یک جنگنده در پایگاه ساخته شد.');updateUI();showBuildingMiniPanel(country,b);}
+function buildTradePlane(){const owned=state.countries.find(x=>x.name===state.playerCountry);const airport=(state.buildings[owned?.name]||[]).some(b=>b.type==='airport'&&!b.isBuilding);if(!airport){showToast('برای ساخت هواپیما ابتدا فرودگاه بساز.');return;}if(!payFleet(180))return;state.commercialPlanes=(state.commercialPlanes||0)+3;playSound('build');showToast('✈️ سه هواپیما در فرودگاه مستقر و به ناوگان هوایی اضافه شدند.');updateUI();refreshFleetMenu();}
+function buildTradeShip(){const owned=state.countries.find(x=>x.name===state.playerCountry);const port=(state.buildings[owned?.name]||[]).some(b=>b.type==='port'&&!b.isBuilding);if(!port){showToast('برای ساخت کشتی ابتدا بندر بساز.');return;}if(!payFleet(220))return;state.commercialShips=(state.commercialShips||0)+3;playSound('build');showToast('🚢 سه کشتی در بندر مستقر و به ناوگان دریایی اضافه شدند.');updateUI();refreshFleetMenu();}
+function stealAsset(country,type){if(!payFleet(type==='plane'?120:150))return;const chance=type==='plane'?.58:.48;if(Math.random()>chance){playSound('click');showToast('عملیات تصاحب ناموفق بود.');updateUI();return;}if(type==='plane'){state.commercialPlanes=(state.commercialPlanes||0)+1;}else{state.commercialShips=(state.commercialShips||0)+1;}playSound('steal');showToast(type==='plane'?'✈️ هواپیمای تجاری به ناوگان تو اضافه شد.':'🚢 کشتی تجاری به ناوگان تو اضافه شد.');updateUI();refreshFleetMenu();}
+
+function buyMissile() {
+  if(state.money < 50) { showToast('پول کافی نداری!'); return; }
+  state.money -= 50;
+  state.missiles += 1;
+  showToast('🚀 1 موشک ساخته شد!');
+  updateUI(); selectCountry(state.selected);
+}
+
+function buyNuke(){if(state.money<300){showToast('پول کافی نداری!');return;}state.money-=300;state.nukes=(state.nukes||0)+1;playSound('build');showToast('☢️ یک بمب اتم آماده شد.');updateUI();if(state.selected)selectCountry(state.selected);}
+
+function declareWar(name){const c=state.countries.find(x=>x.name===name);if(!c||c.isPlayer)return;c.atWar=true;c.ally=false;c.peace=false;showToast(`⚔️ به ${name} اعلام جنگ شد!`);updateMapColors();renderDiplomacy();if(state.selected)selectCountry(state.selected)}
+function makePeace(name){const c=state.countries.find(x=>x.name===name);if(!c||c.isPlayer)return;if(state.money<30){showToast('پول کافی برای صلح نداری!');return}state.money-=30;c.atWar=false;c.ally=false;c.peace=true;showToast(`🕊 با ${name} صلح کردی!`);updateUI();updateMapColors();renderDiplomacy();if(state.selected)selectCountry(state.selected)}
+function makeAlliance(name){const c=state.countries.find(x=>x.name===name);if(!c||c.isPlayer)return;if(state.money<80){showToast('پول کافی برای اتحاد نداری!');return}state.money-=80;c.atWar=false;c.ally=true;c.peace=false;showToast(`🤝 با ${name} متحد شدی!`);updateUI();updateMapColors();renderDiplomacy();if(state.selected)selectCountry(state.selected)}
+
+function renderDiplomacy(){
+  const el=document.getElementById('diplo-bar');
+  el.innerHTML=state.countries.map(c=>{
+    let cls='diplo-neutral';
+    if(c.isPlayer)cls='diplo-player';
+    else if(c.atWar)cls='diplo-war';
+    else if(c.ally)cls='diplo-ally';
+    else if(c.peace)cls='diplo-peace';
+    return `<div class="diplo-chip ${cls}" onclick="selectCountry('${c.name}',true)">${c.isPlayer ? state.playerCountry : c.name}</div>`;
+  }).join('');
+}
+
+
+function absorbConqueredCountryData(target, ownerName){
+  if(!target || !ownerName || target.name===ownerName) return;
+  const owner=state.countries.find(c=>c.name===ownerName);
+  if(!owner) return;
+
+  // Transfer all accumulated country data to the sovereign owner.
+  const conqueredMoney=Math.max(0,Number(target.money)||0);
+  const conqueredArmy=Math.max(0,Number(target.army)||0);
+  owner.pop=(Number(owner.pop)||0)+(Number(target.pop)||0);
+  owner.oil=(Number(owner.oil)||0)+(Number(target.oil)||0);
+  owner.power=(Number(owner.power)||0)+(Number(target.power)||0);
+
+  if(owner.isPlayer){
+    state.money=(Number(state.money)||0)+conqueredMoney;
+    state.army=(Number(state.army)||0)+conqueredArmy;
+    state.oil=(Number(state.oil)||0)+(Number(target.oil)||0);
+  }else{
+    owner.money=(Number(owner.money)||0)+conqueredMoney;
+    owner.army=(Number(owner.army)||0)+conqueredArmy;
+  }
+
+  // Buildings become part of the owner's shared national infrastructure.
+  if(!state.buildings[owner.name]) state.buildings[owner.name]=[];
+  const capturedBuildings=state.buildings[target.name]||[];
+  state.buildings[owner.name].push(...capturedBuildings);
+  state.buildings[target.name]=[];
+  buildingCacheTime=0;
+
+  // The conquered map tile remains as territory, but has no separate economy,
+  // army, or independent state anymore.
+  target.pop=0;
+  target.oil=0;
+  target.power=0;
+  target.money=0;
+  target.army=0;
+  target.owner=owner.name;
+  target.isPlayer=false;
+  target.atWar=false;
+  target.ally=false;
+  target.peace=false;
+  target.missiles=0;
+  target.damage=0;
+  target.buildWait=999999;
+}
+
+function conquerCountry(target,player){
+  const oldOwner=target.owner;
+  absorbConqueredCountryData(target,state.playerCountry);
+  target.owner=state.playerCountry;target.isPlayer=false;target.atWar=false;target.ally=false;target.peace=false;
+  const recruitedArmy = Math.floor((target.power||0) * 5);
+  showToast(`🎉 ${target.name} فتح شد و به قلمرو ${player.name} اضافه شد! 🪖 +${recruitedArmy}`);
+  playSound('conquer');
+  updateUI();updateMapColors();renderDiplomacy();
+  if(state.selected)selectCountry(state.selected);
+  checkVictory();
+}
+
+function attack(targetName){
+  const target=state.countries.find(c=>c.name===targetName);
+  const player=state.countries.find(c=>c.name===state.playerCountry);
+  if(!target||!player||target.isPlayer||target.battlePending)return;
+  if(target.radioactiveUntil>Date.now()){showToast('☢️ ورود به این منطقه تا پایان آلودگی ممنوع است.');return;}
+  if(!target.atWar){showToast('برای حمله زمینی ابتدا باید با این کشور در جنگ باشی.');return}
+  if(!countriesShareLandBorder(player,target)){showToast('حمله زمینی فقط به کشور دارای مرز مشترک ممکن است؛ برای کشورهای دور از گزینه اعزام نیرو استفاده کن.');return}
+  if(state.army<30){showToast('ارتش کافی نداری!');return}
+  const pb=state.buildings[state.playerCountry]||[];
+  const pBarracks=pb.filter(b=>b.type==='barracks'&&!b.isBuilding).length;
+  const pArmy=pb.filter(b=>b.type==='army'&&!b.isBuilding).length;
+  const attackPower=Math.floor(state.army*0.6)+pArmy*15+pBarracks*10;
+  const defensePower=Math.floor(target.army*0.7);
+  const win=attackPower*(Math.random()*0.3+0.85)>defensePower;
+  const attackerLoss=Math.min(state.army,Math.max(1,Math.floor(attackPower*(win?0.16:0.25))));
+  const defenderLoss=Math.min(target.army,Math.max(1,Math.floor(attackPower*(win?0.34:0.18))));
+  target.battlePending=true;
+  showToast(`⚔️ حمله زمینی به ${target.name} آغاز شد...`);
+  playSound('click');
+  setTimeout(()=>{
+    if(!state||!state.countries.includes(target)||!target.battlePending)return;
+    target.battlePending=false;
+    state.army=Math.max(0,state.army-attackerLoss);
+    target.army=Math.max(0,target.army-defenderLoss);
+    spawnExplosion(target.x,target.y,win?42:28);
+    playSound('explosion');
+    if(win){
+      showToast(`🏳️ دفاع ${target.name} شکست خورد؛ سرزمین فتح شد.`);
+      conquerCountry(target,player);
+    }else{
+      showToast(`🛡️ مدافعان ${target.name} مقاومت کردند؛ حمله عقب نشست.`);
+      updateUI();if(state.selected)selectCountry(state.selected);
+    }
+  },1500);
+}
+
+
+function missileAttack(targetName){launchAtCountry(targetName,'missile');}
+
+function dispatchFighter(targetName){
+  const target=state.countries.find(c=>c.name===targetName),player=state.countries.find(c=>c.name===state.playerCountry);
+  if(!target||target.isPlayer||!player||!target.atWar){showToast('اعزام جنگنده فقط به کشور دشمنِ در حال جنگ ممکن است.');return;}
+  if((state.fighters||0)<1){showToast('جنگنده آماده در اختیار نداری!');return;}
+  state.fighters--;
+  state.jets.push({x1:player.x,y1:player.y,x2:target.x,y2:target.y,cx:(player.x+target.x)/2,cy:(player.y+target.y)/2-75,progress:0,done:false,from:player.name,missionOnly:true});
+  playSound('launch');showToast(`🛩️ جنگنده به سمت ${target.name} اعزام شد.`);updateUI();if(state.selected)selectCountry(state.selected);
+}
+
+function jetAttack(targetName){
+  const target=state.countries.find(c=>c.name===targetName);if(!target||target.isPlayer)return;
+  if((state.fighters||0)<1){showToast('جنگنده نداری!');return}
+  state.fighters--;const player=state.countries.find(c=>c.name===state.playerCountry);
+  const damage=80+Math.floor(Math.random()*50);
+  state.jets.push({x1:player.x,y1:player.y,x2:target.x,y2:target.y,cx:(player.x+target.x)/2,cy:(player.y+target.y)/2-55,progress:0,done:false,from:player.name,attackDamage:damage,targetName:targetName});
+  playSound('launch');showToast(`🛩️ جنگنده F-14 برای حمله هوایی به ${target.name} پرواز کرد.`)
+  updateUI();if(state.selected)selectCountry(state.selected);
+}
+
+function nukeAttack(targetName){if(confirm(`☢️ حمله اتمی به ${targetName}؟`))launchAtCountry(targetName,'nuke');}
+
+// مسیر دریایی: ابتدا دو نقطه نزدیک ساحل پیدا می‌شود و سپس مسیر فقط از آب عبور می‌کند.
+let landMask=null;
+function buildLandMask(){
+  const W=700,H=350,cv=document.createElement('canvas');cv.width=W;cv.height=H;
+  const cx=cv.getContext('2d',{willReadFrequently:true});
+  cx.scale(W/1400,H/700);cx.fillStyle='#000';cx.beginPath();
+  const path=d3.geoPath(WORLD_PROJECTION,cx);WORLD_FEATURES.forEach(f=>path(f));cx.fill();
+  landMask={W,H,data:cx.getImageData(0,0,W,H).data};
+}
+function isLandPoint(x,y){
+  if(!WORLD_PROJECTION||!WORLD_FEATURES.length)return false;
+  if(!landMask)buildLandMask();
+  const ix=Math.floor(x*landMask.W/1400),iy=Math.floor(y*landMask.H/700);
+  if(ix<0||iy<0||ix>=landMask.W||iy>=landMask.H)return true;
+  return landMask.data[(iy*landMask.W+ix)*4+3]>40;
+}
+const seaPointCache=new Map();
+const seaRouteCache=new Map();
+function nearestSeaPoint(c){
+  const key=c.name||`${c.x},${c.y}`;
+  if(seaPointCache.has(key))return seaPointCache.get(key);
+  let best=null;
+  // جست‌وجوی سبک‌تر؛ نقطه‌ی ساحلی هر کشور فقط یک بار محاسبه می‌شود.
+  for(let r=14;r<=112&&!best;r+=14){
+    for(let a=0;a<360;a+=15){const rad=a*Math.PI/180,x=c.x+Math.cos(rad)*r,y=c.y+Math.sin(rad)*r;
+      if(x<0||x>1400||y<0||y>700||isLandPoint(x,y))continue;
+      best={x,y};break;
+    }
+  }
+  seaPointCache.set(key,best);
+  return best;
+}
+function createSeaRoute(from,to){
+  const routeKey=`${from.name||from.x+','+from.y}>${to.name||to.x+','+to.y}`;
+  if(seaRouteCache.has(routeKey))return seaRouteCache.get(routeKey);
+  const seaA=nearestSeaPoint(from),seaB=nearestSeaPoint(to);
+  if(!seaA||!seaB){seaRouteCache.set(routeKey,null);return null;}
+  const mx=(seaA.x+seaB.x)/2,my=(seaA.y+seaB.y)/2;
+  // Try a set of ocean-side control points. Every segment is sampled densely;
+  // routes crossing even a narrow land strip are rejected.
+  // تعداد مسیرهای آزمایشی و نقاط بررسی‌شده محدود است تا جست‌وجوی مسیر باعث فریز نشود.
+  for(let r=90;r<=270;r+=90){
+    for(let a=0;a<360;a+=45){
+      const rad=a*Math.PI/180, cx=mx+Math.cos(rad)*r, cy=my+Math.sin(rad)*r;
+      if(cx<0||cx>1400||cy<0||cy>700)continue;
+      let water=true;
+      for(let j=0;j<=64;j++){
+        const t=j/64,u=1-t;
+        const x=u*u*seaA.x+2*u*t*cx+t*t*seaB.x;
+        const y=u*u*seaA.y+2*u*t*cy+t*t*seaB.y;
+        if(isLandPoint(x,y)){water=false;break;}
+      }
+      if(water){const route={x1:seaA.x,y1:seaA.y,x2:seaB.x,y2:seaB.y,cx,cy};seaRouteCache.set(routeKey,route);return route;}
+    }
+  }
+  seaRouteCache.set(routeKey,null);
+  return null;
+}
+function sendShip(fromName){
+  const from=state.countries.find(c=>c.name===fromName);if(!from)return false;
+  const candidates=state.countries.filter(c=>c.name!==fromName&&c.hasCoast!==false).sort(()=>Math.random()-.5).slice(0,8);
+  for(const dest of candidates){
+    const route=createSeaRoute(from,dest);
+    if(route){state.tradeShips.push({...route,from:fromName,to:dest.name,progress:0,dur:fleetDur('ship',fromName),done:false});return true;}
+  }
+  return false;
+}
+
+function sendPlane(fromName){
+  const from=state.countries.find(c=>c.name===fromName);
+  if(!from)return;
+  const dest=state.countries[Math.floor(Math.random()*state.countries.length)];
+  const cx = (from.x + dest.x) / 2;
+  const cy = (from.y + dest.y) / 2;
+  state.planes.push({from:fromName,to:dest.name,x1:from.x,y1:from.y,x2:dest.x,y2:dest.y,cx,cy,progress:0,dur:fleetDur('plane',fromName),done:false});
+}
+
+function checkVictory(){
+  const owned=state.countries.filter(c=>c.isPlayer).length;
+  if((owned/state.countries.length)*100 >= 70){
+    document.getElementById('victory-modal').style.display='flex';
+    showToast('🏆 شما ۷۰ درصد جهان را فتح کردید!');
+    playSound('cash');
+    if(aiTimer) clearInterval(aiTimer);
+    if(economyTimer) clearInterval(economyTimer);
+    if(autoTradeTimer) clearInterval(autoTradeTimer);
+  }
+}
+
+function updateUI(){
+  document.getElementById('hudMoney').textContent=state.money;
+  document.getElementById('hudArmy').textContent=state.army;
+  document.getElementById('hudOil').textContent=state.oil;
+  document.getElementById('hudMissiles').textContent=state.countries.filter(c=>c.isPlayer).reduce((n,c)=>n+(state.buildings[c.name]||[]).filter(b=>b.type==='missile'&&!b.isBuilding).length,0);
+  document.getElementById('hudNukes').textContent=state.nukes;
+  document.getElementById('hudJets').textContent=state.fighters||0;
+  const owned=state.countries.filter(c=>c.isPlayer);
+  document.getElementById('hudTerritories').textContent=Math.floor((owned.length/state.countries.length)*100)+'%';
+}
+
+function saveGame(){try{localStorage.setItem('wc_save_v12',JSON.stringify(state));showToast('💾 بازی ذخیره شد!')}catch(e){showToast('خطا در ذخیره!')}}
+function loadGame(){try{const data=localStorage.getItem('wc_save_v12');if(!data){showToast('هیچ ذخیره‌ای پیدا نشد!');return}state=JSON.parse(data);showToast('📂 بازی بارگذاری شد!');document.getElementById('setup-modal').style.display='none';startGame();}catch(e){showToast('خطا در بارگذاری!')}}
+
+function resetGame(){
+  setAttackMode(false);if(!confirm('مطمئنی؟'))return;localStorage.removeItem('wc_save_v12');location.reload()}
+</script>
+</body>
+</html>
