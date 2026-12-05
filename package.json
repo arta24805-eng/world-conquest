@@ -1,9 +1,0 @@
-{
-  "name": "world-conquest-online-lobby",
-  "version": "1.0.0",
-  "private": true,
-  "description": "Three-player room and lobby server for World Conquest",
-  "main": "server.js",
-  "scripts": { "start": "node server.js" },
-  "dependencies": { "express": "^4.21.2", "socket.io": "^4.8.1" }
-}
