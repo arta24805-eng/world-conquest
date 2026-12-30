@@ -2780,14 +2780,14 @@ function startLiveSystems() {
       // فتح تکه‌های بدون مالک در خاک خود یا همسایه
       if(c.army>=RAD_CLAIM_COST&&Math.random()<aggression){
         const spot=state.countries.find(x=>openRadPieces(x.name).length&&(x===c||countriesShareLandBorder(c,x)));
-        if(spot&&claimRadPieces(spot.name,c.name)){c.army-=RAD_CLAIM_COST;showToast(`☢️ ${c.name} منطقهٔ بدون مالک در ${spot.name} را گرفت.`);}
+        if(spot&&claimRadPieces(spot.name,c.name)){c.army-=RAD_CLAIM_COST;if((spot.owner||spot.name)===state.playerCountry)showToast(`☢️ ${c.name} منطقهٔ بدون مالک در ${spot.name} را گرفت.`);}
       }
       // پاتک: هوش مصنوعی خاک اشغال‌شدهٔ خودش (اصلی یا فتح‌شده) را پس می‌گیرد.
       const lost=state.countries.find(x=>sovereignOf(x)===c.name&&foreignOccupierOf(x));
       if(lost&&c.army>20&&Math.random()<Math.min(.9,aggression+.15)){
         const occupier=lost.occupied.ownerName,rest=Number(lost.occupied.progress)-(.04+Math.random()*.08);
         c.army-=Math.floor(c.army*.05);
-        if(rest<=.001){clearOccupation(lost);promoteHold(lost);showToast(`🛡️ ${c.name} خاک ${lost.name} را پس گرفت.`);}
+        if(rest<=.001){clearOccupation(lost);promoteHold(lost);if(occupier===state.playerCountry)showToast(`🛡️ ${c.name} خاک ${lost.name} را پس گرفت.`);}
         else{setOccupiedTerritory(lost,occupier,rest);showOccupation(lost);}
         updateMapColors();
       }
@@ -2844,8 +2844,8 @@ function startLiveSystems() {
               c.money=(Number(c.money)||0)+aiReward;
               target.owner=c.name;target.occupied=null;target.occupiedBy=null;target.occupiedPercent=0;target.contest=null;target.battlePending=false;
               // انیمیشن جشن تصرف فقط برای فتحی نمایش داده می‌شود که خود بازیکن انجام داده است.
-              showToast(`🌍 ${c.name} کاملاً ${target.name} را تصرف کرد.`);
-            }else showToast(`🚩 ${c.name} در حال ${contesting?'بازپس‌گیری':'تصرف'} ${target.name} است (${Math.round(nextProgress*100)}٪).`);
+              if(previousOwner===state.playerCountry)showToast(`🌍 ${c.name} کاملاً ${target.name} را تصرف کرد.`);
+            }else if((target.owner||target.name)===state.playerCountry)showToast(`🚩 ${c.name} در حال ${contesting?'بازپس‌گیری':'تصرف'} ${target.name} است (${Math.round(nextProgress*100)}٪).`);
             updateMapColors();
           }else{
             target.army=Math.max(0,target.army-Math.floor(committed*0.25));
@@ -3869,7 +3869,7 @@ function updateJets(){
       }else if(p.aircraftType==='b2')state.b2Bombers=(state.b2Bombers||0)+1;else state.fighters=(state.fighters||0)+1;
       p.landingHold=1.6;
       playSound('cash');
-      showToast(p.aiFrom?`🛬 هواگرد ${p.aiFrom} به پایگاه برگشت.`:(p.aircraftType==='b2'?'🛬 بمب‌افکن B-2 فرود آمد و دوباره آماده عملیات است.':'🛬 جنگنده F-14 فرود آمد و دوباره آماده عملیات است.'));
+      if(!p.aiFrom)showToast(p.aircraftType==='b2'?'🛬 بمب‌افکن B-2 فرود آمد و دوباره آماده عملیات است.':'🛬 جنگنده F-14 فرود آمد و دوباره آماده عملیات است.');
       updateUI();
     }else if(p.landingHold>0){
       p.landingHold=Math.max(0,p.landingHold-fleetDt);
@@ -4014,7 +4014,7 @@ function radLabels(){
     pill.className='pick';
     const isArmyDispatch=it.id==='atk'||it.id==='seaAtk';
     const ratioControl=isArmyDispatch
-      ? '<div style="margin-top:7px;min-width:190px;text-align:right;pointer-events:auto" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()"><div style="font-size:10px;color:#cfeaff;margin-bottom:3px">🎚 درصد ارتش اعزامی: <b id="radAtkRatioLbl">'+Math.round(attackRatio*100)+'٪ · '+faNum(Math.max(1,Math.floor((state.army||0)*attackRatio)))+' نیرو</b></div><input aria-label="درصد ارتش اعزامی" type="range" min="5" max="100" step="5" value="'+Math.round(attackRatio*100)+'" oninput="setAttackRatio(this.value);var l=document.getElementById(\'radAtkRatioLbl\');if(l)l.textContent=Math.round(attackRatio*100)+\'٪ · \'+faNum(Math.min(state.army,Math.max(1,Math.floor((state.army||0)*attackRatio))))+\' نیرو\';event.stopPropagation()" onchange="setAttackRatio(this.value)" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" style="display:block;width:100%;height:24px;accent-color:#ffd166;cursor:pointer;pointer-events:auto;touch-action:none"></div>'
+      ? '<div style="margin-top:7px;min-width:190px;text-align:right;pointer-events:auto" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()"><div style="font-size:10px;color:#000;margin-bottom:3px">🎚 درصد ارتش اعزامی: <b id="radAtkRatioLbl">'+Math.round(attackRatio*100)+'٪ · '+faNum(Math.max(1,Math.floor((state.army||0)*attackRatio)))+' نیرو</b></div><input aria-label="درصد ارتش اعزامی" type="range" min="5" max="100" step="5" value="'+Math.round(attackRatio*100)+'" oninput="setAttackRatio(this.value);var l=document.getElementById(\'radAtkRatioLbl\');if(l)l.textContent=Math.round(attackRatio*100)+\'٪ · \'+faNum(Math.min(state.army,Math.max(1,Math.floor((state.army||0)*attackRatio))))+\' نیرو\';event.stopPropagation()" onchange="setAttackRatio(this.value)" onpointerdown="event.stopPropagation()" onmousedown="event.stopPropagation()" ontouchstart="event.stopPropagation()" style="display:block;width:100%;height:24px;accent-color:#ffd166;cursor:pointer;pointer-events:auto;touch-action:none"></div>'
       : '';
     pill.innerHTML=it.ic+' '+it.nm+(it.cost?' | '+faNum(it.cost)+' 💰':'')+(it.note?' | '+it.note:'')+(it.ok?'':' <span class="bad">— '+it.why+'</span>')+ratioControl;
     ctr.className=it.ok?'go':'';ctr.innerHTML=it.ok?'<span>✓</span>'+(it.cost?'<small>'+faNum(it.cost)+'</small>':''):'✕';
@@ -4486,7 +4486,7 @@ function conquerCountry(target,player,skipAnim,winnerName){
   if(winner.isPlayer){
     showFullConquestCelebration(target.name,conquestReward);
     showToast(`🎉 ${target.name} فتح شد؛ +${faNum(conquestReward)} پول و +${faNum(recruitedArmy)} نیروی ارتش!`);
-  }else showToast(`🌍 ${winner.name} کاملاً ${target.name} را تصرف کرد.`);
+  }else if(oldOwner===state.playerCountry)showToast(`🌍 ${winner.name} کاملاً ${target.name} را تصرف کرد.`);
   if(g)g.select('#owner-merge-layer').remove();
   showConquestSwords(target);updateMapColors();updateUI();renderDiplomacy();
   if(state.selected)selectCountry(state.selected);checkVictory();
@@ -4867,7 +4867,7 @@ function updateWarships(){
     dead.forEach(w=>{
       spawnExplosion(w.x,w.y,26);
       if(w.owner===me)showToast('💥 یکی از کشتی‌های جنگی تو غرق شد.');
-      else if(!w.patrol||warshipsHostile(w.owner,me))showToast(`🎯 کشتی جنگی ${w.owner} غرق شد.`);
+      
     });
     state.warships=ws.filter(w=>w.hp>0);
   }
@@ -6396,6 +6396,30 @@ html body #map-svg.map-moving .country,
 html body #map-svg.map-moving .owner-merged{shape-rendering:optimizeSpeed!important}
 html body #game:has(#map-svg.map-moving) #top-bar,
 html body #game:has(#map-svg.map-moving) .panel{backdrop-filter:none!important}
+
+/* ===== Notifications: small strips, bottom-left, own-country events only ===== */
+html body #toast-container{
+  top:auto!important;bottom:10px!important;left:10px!important;right:auto!important;
+  width:min(235px,60vw)!important;max-height:32%!important;
+  flex-direction:column!important;justify-content:flex-end!important;gap:4px!important;
+}
+html body .toast{
+  padding:5px 9px!important;font-size:10px!important;line-height:1.55!important;
+  border-radius:6px!important;border:none!important;border-inline-start:3px solid var(--mil-signal)!important;
+  background:rgba(10,18,25,.92)!important;color:#ffffff!important;
+  box-shadow:0 4px 14px rgba(0,0,0,.35)!important;text-align:right!important;
+}
+html body #toast-container .toast:nth-last-child(n+4){display:none!important}
+
+/* ===== Radial info bar: black & white, always readable =====
+   (in light mode the text used to be dark on a dark bar) */
+html body #radial #rad-info{
+  background:#ffffff!important;color:#000000!important;
+  border:2px solid #000000!important;border-radius:999px!important;
+  font-weight:800!important;box-shadow:0 6px 20px rgba(0,0,0,.45)!important;
+}
+html body #radial #rad-info.pick{background:#ffffff!important;color:#000000!important;border-color:#000000!important}
+html body #radial #rad-info .bad{color:#c62828!important}
 </style>
 </body>
 </html>
