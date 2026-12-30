@@ -3890,7 +3890,7 @@ function trySelectBuildingAt(x,y){
     }
   }
   const pxu=(document.getElementById('mapArea').clientWidth/1400)*Math.max(.1,currentTransform.k);
-  const hitRadius=Math.min(22,Math.max(5,16/pxu)); // سطح لمس بر اساس پیکسل صفحه، نه اندازهٔ کوچک ساختمان
+  const hitRadius=Math.min(12,Math.max(3,9/pxu)); // شعاع کلیک ساختمان: کوچک، بر اساس پیکسل صفحه
   if(!best || bestD>hitRadius)return false;
   const owner=state.countries.find(c=>c.name===best.country);
   if(!isPlayerOwnedTerritory(owner)){showToast('فقط ساختمان‌های قلمروهای تحت مالکیت تو قابل مدیریت هستند.');return true;}
